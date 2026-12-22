@@ -1,0 +1,32 @@
+# --- Personal / sensitive data ---
+journal-data/
+*/journal-data/
+geojson*/journal-data/
+.encryption_key
+ordre.txt
+
+# Downloaded Natural Earth data (large, regenerable via download_natural_earth_geojson.py)
+geojson10m/
+geojson50m/
+geojson110m/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Editor / tooling
+.continue/
+.vscode/
+.idea/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Local diagnostics / temp
+*.log
+*.tmp
