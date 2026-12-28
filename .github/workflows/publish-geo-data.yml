@@ -1,0 +1,43 @@
+name: Publish map data (server-side download)
+
+on:
+  workflow_dispatch: {}
+  push:
+    paths:
+      - "scripts/build_geo_data.py"
+
+permissions:
+  contents: write
+
+jobs:
+  fetch-and-commit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build map folders from Natural Earth (on GitHub runner)
+        run: python3 scripts/build_geo_data.py
+
+      - name: Commit map data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add geojson10m geojson50m geojson110m
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+            exit 0
+          fi
+          git commit -m "Add Natural Earth map data (geojson10m/50m/110m)"
+          git push
+
+      - name: Summary
+        run: |
+          echo "### Map data built" >> "$GITHUB_STEP_SUMMARY"
+          du -sh geojson10m geojson50m geojson110m >> "$GITHUB_STEP_SUMMARY"

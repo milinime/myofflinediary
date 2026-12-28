@@ -4,11 +4,17 @@ journal-data/
 geojson*/journal-data/
 .encryption_key
 ordre.txt
+coords.txt
+coords.json
+upload_geo_release.py
 
 # Downloaded Natural Earth data (large, regenerable via download_natural_earth_geojson.py)
-geojson10m/
-geojson50m/
-geojson110m/
+# The map folders are published to the repo by the GitHub Actions workflow
+# (.github/workflows/publish-geo-data.yml); only the generated layer files are
+# tracked there, never personal data (journal-data/ stays ignored, above).
+geojson10m/journal-data/
+geojson50m/journal-data/
+geojson110m/journal-data/
 
 # Python
 __pycache__/
