@@ -7,32 +7,3 @@ ordre.txt
 coords.txt
 coords.json
 upload_geo_release.py
-
-# Downloaded Natural Earth data (large, regenerable via download_natural_earth_geojson.py)
-# The map folders are published to the repo by the GitHub Actions workflow
-# (.github/workflows/publish-geo-data.yml); only the generated layer files are
-# tracked there, never personal data (journal-data/ stays ignored, above).
-geojson10m/journal-data/
-geojson50m/journal-data/
-geojson110m/journal-data/
-
-# Python
-__pycache__/
-*.py[cod]
-*.egg-info/
-.venv/
-venv/
-
-# Editor / tooling
-.continue/
-.vscode/
-.idea/
-*.swp
-
-# OS
-.DS_Store
-Thumbs.db
-
-# Local diagnostics / temp
-*.log
-*.tmp

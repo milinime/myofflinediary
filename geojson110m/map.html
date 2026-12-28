@@ -1,0 +1,2308 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Carte</title>
+    <style>
+        /* required styles */
+
+.leaflet-pane,
+.leaflet-tile,
+.leaflet-marker-icon,
+.leaflet-marker-shadow,
+.leaflet-tile-container,
+.leaflet-pane > svg,
+.leaflet-pane > canvas,
+.leaflet-zoom-box,
+.leaflet-image-layer,
+.leaflet-layer {
+	position: absolute;
+	left: 0;
+	top: 0;
+	}
+.leaflet-container {
+	overflow: hidden;
+	}
+.leaflet-tile,
+.leaflet-marker-icon,
+.leaflet-marker-shadow {
+	-webkit-user-select: none;
+	   -moz-user-select: none;
+	        user-select: none;
+	  -webkit-user-drag: none;
+	}
+/* Prevents IE11 from highlighting tiles in blue */
+.leaflet-tile::selection {
+	background: transparent;
+}
+/* Safari renders non-retina tile on retina better with this, but Chrome is worse */
+.leaflet-safari .leaflet-tile {
+	image-rendering: -webkit-optimize-contrast;
+	}
+/* hack that prevents hw layers "stretching" when loading new tiles */
+.leaflet-safari .leaflet-tile-container {
+	width: 1600px;
+	height: 1600px;
+	-webkit-transform-origin: 0 0;
+	}
+.leaflet-marker-icon,
+.leaflet-marker-shadow {
+	display: block;
+	}
+/* .leaflet-container svg: reset svg max-width decleration shipped in Joomla! (joomla.org) 3.x */
+/* .leaflet-container img: map is broken in FF if you have max-width: 100% on tiles */
+.leaflet-container .leaflet-overlay-pane svg {
+	max-width: none !important;
+	max-height: none !important;
+	}
+.leaflet-container .leaflet-marker-pane img,
+.leaflet-container .leaflet-shadow-pane img,
+.leaflet-container .leaflet-tile-pane img,
+.leaflet-container img.leaflet-image-layer,
+.leaflet-container .leaflet-tile {
+	max-width: none !important;
+	max-height: none !important;
+	width: auto;
+	padding: 0;
+	}
+
+.leaflet-container img.leaflet-tile {
+	/* See: https://bugs.chromium.org/p/chromium/issues/detail?id=600120 */
+	mix-blend-mode: plus-lighter;
+}
+
+.leaflet-container.leaflet-touch-zoom {
+	-ms-touch-action: pan-x pan-y;
+	touch-action: pan-x pan-y;
+	}
+.leaflet-container.leaflet-touch-drag {
+	-ms-touch-action: pinch-zoom;
+	/* Fallback for FF which doesn't support pinch-zoom */
+	touch-action: none;
+	touch-action: pinch-zoom;
+}
+.leaflet-container.leaflet-touch-drag.leaflet-touch-zoom {
+	-ms-touch-action: none;
+	touch-action: none;
+}
+.leaflet-container {
+	-webkit-tap-highlight-color: transparent;
+}
+.leaflet-container a {
+	-webkit-tap-highlight-color: rgba(51, 181, 229, 0.4);
+}
+.leaflet-tile {
+	filter: inherit;
+	visibility: hidden;
+	}
+.leaflet-tile-loaded {
+	visibility: inherit;
+	}
+.leaflet-zoom-box {
+	width: 0;
+	height: 0;
+	-moz-box-sizing: border-box;
+	     box-sizing: border-box;
+	z-index: 800;
+	}
+/* workaround for https://bugzilla.mozilla.org/show_bug.cgi?id=888319 */
+.leaflet-overlay-pane svg {
+	-moz-user-select: none;
+	}
+
+.leaflet-pane         { z-index: 400; }
+
+.leaflet-tile-pane    { z-index: 200; }
+.leaflet-overlay-pane { z-index: 400; }
+.leaflet-shadow-pane  { z-index: 500; }
+.leaflet-marker-pane  { z-index: 600; }
+.leaflet-tooltip-pane   { z-index: 650; }
+.leaflet-popup-pane   { z-index: 700; }
+
+.leaflet-map-pane canvas { z-index: 100; }
+.leaflet-map-pane svg    { z-index: 200; }
+
+.leaflet-vml-shape {
+	width: 1px;
+	height: 1px;
+	}
+.lvml {
+	behavior: url(#default#VML);
+	display: inline-block;
+	position: absolute;
+	}
+
+
+/* control positioning */
+
+.leaflet-control {
+	position: relative;
+	z-index: 800;
+	pointer-events: visiblePainted; /* IE 9-10 doesn't have auto */
+	pointer-events: auto;
+	}
+.leaflet-top,
+.leaflet-bottom {
+	position: absolute;
+	z-index: 1000;
+	pointer-events: none;
+	}
+.leaflet-top {
+	top: 0;
+	}
+.leaflet-right {
+	right: 0;
+	}
+.leaflet-bottom {
+	bottom: 0;
+	}
+.leaflet-left {
+	left: 0;
+	}
+.leaflet-control {
+	float: left;
+	clear: both;
+	}
+.leaflet-right .leaflet-control {
+	float: right;
+	}
+.leaflet-top .leaflet-control {
+	margin-top: 10px;
+	}
+.leaflet-bottom .leaflet-control {
+	margin-bottom: 10px;
+	}
+.leaflet-left .leaflet-control {
+	margin-left: 10px;
+	}
+.leaflet-right .leaflet-control {
+	margin-right: 10px;
+	}
+
+
+/* zoom and fade animations */
+
+.leaflet-fade-anim .leaflet-popup {
+	opacity: 0;
+	-webkit-transition: opacity 0.2s linear;
+	   -moz-transition: opacity 0.2s linear;
+	        transition: opacity 0.2s linear;
+	}
+.leaflet-fade-anim .leaflet-map-pane .leaflet-popup {
+	opacity: 1;
+	}
+.leaflet-zoom-animated {
+	-webkit-transform-origin: 0 0;
+	    -ms-transform-origin: 0 0;
+	        transform-origin: 0 0;
+	}
+svg.leaflet-zoom-animated {
+	will-change: transform;
+}
+
+.leaflet-zoom-anim .leaflet-zoom-animated {
+	-webkit-transition: -webkit-transform 0.25s cubic-bezier(0,0,0.25,1);
+	   -moz-transition:    -moz-transform 0.25s cubic-bezier(0,0,0.25,1);
+	        transition:         transform 0.25s cubic-bezier(0,0,0.25,1);
+	}
+.leaflet-zoom-anim .leaflet-tile,
+.leaflet-pan-anim .leaflet-tile {
+	-webkit-transition: none;
+	   -moz-transition: none;
+	        transition: none;
+	}
+
+.leaflet-zoom-anim .leaflet-zoom-hide {
+	visibility: hidden;
+	}
+
+
+/* cursors */
+
+.leaflet-interactive {
+	cursor: pointer;
+	}
+.leaflet-grab {
+	cursor: -webkit-grab;
+	cursor:    -moz-grab;
+	cursor:         grab;
+	}
+.leaflet-crosshair,
+.leaflet-crosshair .leaflet-interactive {
+	cursor: crosshair;
+	}
+.leaflet-popup-pane,
+.leaflet-control {
+	cursor: auto;
+	}
+.leaflet-dragging .leaflet-grab,
+.leaflet-dragging .leaflet-grab .leaflet-interactive,
+.leaflet-dragging .leaflet-marker-draggable {
+	cursor: move;
+	cursor: -webkit-grabbing;
+	cursor:    -moz-grabbing;
+	cursor:         grabbing;
+	}
+
+/* marker & overlays interactivity */
+.leaflet-marker-icon,
+.leaflet-marker-shadow,
+.leaflet-image-layer,
+.leaflet-pane > svg path,
+.leaflet-tile-container {
+	pointer-events: none;
+	}
+
+.leaflet-marker-icon.leaflet-interactive,
+.leaflet-image-layer.leaflet-interactive,
+.leaflet-pane > svg path.leaflet-interactive,
+svg.leaflet-image-layer.leaflet-interactive path {
+	pointer-events: visiblePainted; /* IE 9-10 doesn't have auto */
+	pointer-events: auto;
+	}
+
+/* visual tweaks */
+
+.leaflet-container {
+	background: #ddd;
+	outline-offset: 1px;
+	}
+.leaflet-container a {
+	color: #0078A8;
+	}
+.leaflet-zoom-box {
+	border: 2px dotted #38f;
+	background: rgba(255,255,255,0.5);
+	}
+
+
+/* general typography */
+.leaflet-container {
+	font-family: "Helvetica Neue", Arial, Helvetica, sans-serif;
+	font-size: 12px;
+	font-size: 0.75rem;
+	line-height: 1.5;
+	}
+
+
+/* general toolbar styles */
+
+.leaflet-bar {
+	box-shadow: 0 1px 5px rgba(0,0,0,0.65);
+	border-radius: 4px;
+	}
+.leaflet-bar a {
+	background-color: #fff;
+	border-bottom: 1px solid #ccc;
+	width: 26px;
+	height: 26px;
+	line-height: 26px;
+	display: block;
+	text-align: center;
+	text-decoration: none;
+	color: black;
+	}
+.leaflet-bar a,
+.leaflet-control-layers-toggle {
+	background-position: 50% 50%;
+	background-repeat: no-repeat;
+	display: block;
+	}
+.leaflet-bar a:hover,
+.leaflet-bar a:focus {
+	background-color: #f4f4f4;
+	}
+.leaflet-bar a:first-child {
+	border-top-left-radius: 4px;
+	border-top-right-radius: 4px;
+	}
+.leaflet-bar a:last-child {
+	border-bottom-left-radius: 4px;
+	border-bottom-right-radius: 4px;
+	border-bottom: none;
+	}
+.leaflet-bar a.leaflet-disabled {
+	cursor: default;
+	background-color: #f4f4f4;
+	color: #bbb;
+	}
+
+.leaflet-touch .leaflet-bar a {
+	width: 30px;
+	height: 30px;
+	line-height: 30px;
+	}
+.leaflet-touch .leaflet-bar a:first-child {
+	border-top-left-radius: 2px;
+	border-top-right-radius: 2px;
+	}
+.leaflet-touch .leaflet-bar a:last-child {
+	border-bottom-left-radius: 2px;
+	border-bottom-right-radius: 2px;
+	}
+
+/* zoom control */
+
+.leaflet-control-zoom-in,
+.leaflet-control-zoom-out {
+	font: bold 18px 'Lucida Console', Monaco, monospace;
+	text-indent: 1px;
+	}
+
+.leaflet-touch .leaflet-control-zoom-in, .leaflet-touch .leaflet-control-zoom-out  {
+	font-size: 22px;
+	}
+
+
+/* layers control */
+
+.leaflet-control-layers {
+	box-shadow: 0 1px 5px rgba(0,0,0,0.4);
+	background: #fff;
+	border-radius: 5px;
+	}
+.leaflet-control-layers-toggle {
+	background-image: url(images/layers.png);
+	width: 36px;
+	height: 36px;
+	}
+.leaflet-retina .leaflet-control-layers-toggle {
+	background-image: url(images/layers-2x.png);
+	background-size: 26px 26px;
+	}
+.leaflet-touch .leaflet-control-layers-toggle {
+	width: 44px;
+	height: 44px;
+	}
+.leaflet-control-layers .leaflet-control-layers-list,
+.leaflet-control-layers-expanded .leaflet-control-layers-toggle {
+	display: none;
+	}
+.leaflet-control-layers-expanded .leaflet-control-layers-list {
+	display: block;
+	position: relative;
+	}
+.leaflet-control-layers-expanded {
+	padding: 6px 10px 6px 6px;
+	color: #333;
+	background: #fff;
+	}
+.leaflet-control-layers-scrollbar {
+	overflow-y: scroll;
+	overflow-x: hidden;
+	padding-right: 5px;
+	}
+.leaflet-control-layers-selector {
+	margin-top: 2px;
+	position: relative;
+	top: 1px;
+	}
+.leaflet-control-layers label {
+	display: block;
+	font-size: 13px;
+	font-size: 1.08333em;
+	}
+.leaflet-control-layers-separator {
+	height: 0;
+	border-top: 1px solid #ddd;
+	margin: 5px -10px 5px -6px;
+	}
+
+/* Default icon URLs */
+.leaflet-default-icon-path { /* used only in path-guessing heuristic, see L.Icon.Default */
+	background-image: url(images/marker-icon.png);
+	}
+
+
+/* attribution and scale controls */
+
+.leaflet-container .leaflet-control-attribution {
+	background: #fff;
+	background: rgba(255, 255, 255, 0.8);
+	margin: 0;
+	}
+.leaflet-control-attribution,
+.leaflet-control-scale-line {
+	padding: 0 5px;
+	color: #333;
+	line-height: 1.4;
+	}
+.leaflet-control-attribution a {
+	text-decoration: none;
+	}
+.leaflet-control-attribution a:hover,
+.leaflet-control-attribution a:focus {
+	text-decoration: underline;
+	}
+.leaflet-attribution-flag {
+	display: inline !important;
+	vertical-align: baseline !important;
+	width: 1em;
+	height: 0.6669em;
+	}
+.leaflet-left .leaflet-control-scale {
+	margin-left: 5px;
+	}
+.leaflet-bottom .leaflet-control-scale {
+	margin-bottom: 5px;
+	}
+.leaflet-control-scale-line {
+	border: 2px solid #777;
+	border-top: none;
+	line-height: 1.1;
+	padding: 2px 5px 1px;
+	white-space: nowrap;
+	-moz-box-sizing: border-box;
+	     box-sizing: border-box;
+	background: rgba(255, 255, 255, 0.8);
+	text-shadow: 1px 1px #fff;
+	}
+.leaflet-control-scale-line:not(:first-child) {
+	border-top: 2px solid #777;
+	border-bottom: none;
+	margin-top: -2px;
+	}
+.leaflet-control-scale-line:not(:first-child):not(:last-child) {
+	border-bottom: 2px solid #777;
+	}
+
+.leaflet-touch .leaflet-control-attribution,
+.leaflet-touch .leaflet-control-layers,
+.leaflet-touch .leaflet-bar {
+	box-shadow: none;
+	}
+.leaflet-touch .leaflet-control-layers,
+.leaflet-touch .leaflet-bar {
+	border: 2px solid rgba(0,0,0,0.2);
+	background-clip: padding-box;
+	}
+
+
+/* popup */
+
+.leaflet-popup {
+	position: absolute;
+	text-align: center;
+	margin-bottom: 20px;
+	}
+.leaflet-popup-content-wrapper {
+	padding: 1px;
+	text-align: left;
+	border-radius: 12px;
+	}
+.leaflet-popup-content {
+	margin: 13px 24px 13px 20px;
+	line-height: 1.3;
+	font-size: 13px;
+	font-size: 1.08333em;
+	min-height: 1px;
+	}
+.leaflet-popup-content p {
+	margin: 17px 0;
+	margin: 1.3em 0;
+	}
+.leaflet-popup-tip-container {
+	width: 40px;
+	height: 20px;
+	position: absolute;
+	left: 50%;
+	margin-top: -1px;
+	margin-left: -20px;
+	overflow: hidden;
+	pointer-events: none;
+	}
+.leaflet-popup-tip {
+	width: 17px;
+	height: 17px;
+	padding: 1px;
+
+	margin: -10px auto 0;
+	pointer-events: auto;
+
+	-webkit-transform: rotate(45deg);
+	   -moz-transform: rotate(45deg);
+	    -ms-transform: rotate(45deg);
+	        transform: rotate(45deg);
+	}
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+	background: white;
+	color: #333;
+	box-shadow: 0 3px 14px rgba(0,0,0,0.4);
+	}
+.leaflet-container a.leaflet-popup-close-button {
+	position: absolute;
+	top: 0;
+	right: 0;
+	border: none;
+	text-align: center;
+	width: 24px;
+	height: 24px;
+	font: 16px/24px Tahoma, Verdana, sans-serif;
+	color: #757575;
+	text-decoration: none;
+	background: transparent;
+	}
+.leaflet-container a.leaflet-popup-close-button:hover,
+.leaflet-container a.leaflet-popup-close-button:focus {
+	color: #585858;
+	}
+.leaflet-popup-scrolled {
+	overflow: auto;
+	}
+
+.leaflet-oldie .leaflet-popup-content-wrapper {
+	-ms-zoom: 1;
+	}
+.leaflet-oldie .leaflet-popup-tip {
+	width: 24px;
+	margin: 0 auto;
+
+	-ms-filter: "progid:DXImageTransform.Microsoft.Matrix(M11=0.70710678, M12=0.70710678, M21=-0.70710678, M22=0.70710678)";
+	filter: progid:DXImageTransform.Microsoft.Matrix(M11=0.70710678, M12=0.70710678, M21=-0.70710678, M22=0.70710678);
+	}
+
+.leaflet-oldie .leaflet-control-zoom,
+.leaflet-oldie .leaflet-control-layers,
+.leaflet-oldie .leaflet-popup-content-wrapper,
+.leaflet-oldie .leaflet-popup-tip {
+	border: 1px solid #999;
+	}
+
+
+/* div icon */
+
+.leaflet-div-icon {
+	background: #fff;
+	border: 1px solid #666;
+	}
+
+
+/* Tooltip */
+/* Base styles for the element that has a tooltip */
+.leaflet-tooltip {
+	position: absolute;
+	padding: 6px;
+	background-color: #fff;
+	border: 1px solid #fff;
+	border-radius: 3px;
+	color: #222;
+	white-space: nowrap;
+	-webkit-user-select: none;
+	-moz-user-select: none;
+	-ms-user-select: none;
+	user-select: none;
+	pointer-events: none;
+	box-shadow: 0 1px 3px rgba(0,0,0,0.4);
+	}
+.leaflet-tooltip.leaflet-interactive {
+	cursor: pointer;
+	pointer-events: auto;
+	}
+.leaflet-tooltip-top:before,
+.leaflet-tooltip-bottom:before,
+.leaflet-tooltip-left:before,
+.leaflet-tooltip-right:before {
+	position: absolute;
+	pointer-events: none;
+	border: 6px solid transparent;
+	background: transparent;
+	content: "";
+	}
+
+/* Directions */
+
+.leaflet-tooltip-bottom {
+	margin-top: 6px;
+}
+.leaflet-tooltip-top {
+	margin-top: -6px;
+}
+.leaflet-tooltip-bottom:before,
+.leaflet-tooltip-top:before {
+	left: 50%;
+	margin-left: -6px;
+	}
+.leaflet-tooltip-top:before {
+	bottom: 0;
+	margin-bottom: -12px;
+	border-top-color: #fff;
+	}
+.leaflet-tooltip-bottom:before {
+	top: 0;
+	margin-top: -12px;
+	margin-left: -6px;
+	border-bottom-color: #fff;
+	}
+.leaflet-tooltip-left {
+	margin-left: -6px;
+}
+.leaflet-tooltip-right {
+	margin-left: 6px;
+}
+.leaflet-tooltip-left:before,
+.leaflet-tooltip-right:before {
+	top: 50%;
+	margin-top: -6px;
+	}
+.leaflet-tooltip-left:before {
+	right: 0;
+	margin-right: -12px;
+	border-left-color: #fff;
+	}
+.leaflet-tooltip-right:before {
+	left: 0;
+	margin-left: -12px;
+	border-right-color: #fff;
+	}
+
+/* Printing */
+
+@media print {
+	/* Prevent printers from removing background-images of controls. */
+	.leaflet-control {
+		-webkit-print-color-adjust: exact;
+		print-color-adjust: exact;
+		}
+	}
+
+    </style>
+    <style>
+        /* 1. POLICE LOCALE FORCEE */
+        @font-face {
+            font-family: 'ZionFont';
+            src: url('consola.ttf') format('truetype');
+        }
+        * { font-family: 'ZionFont', 'Consolas', monospace !important; }
+        body, html { margin: 0; padding: 0; height: 100%; background: #0a0a0c; overflow: hidden; }
+        #map { height: 100vh; width: 100vw; background: #000 !important; }
+        .ui-panel {
+            position: absolute; z-index: 1001; background: rgba(0, 0, 0, 0.8);
+            border: 1px solid #333; padding: 10px; color: #ffffff; text-transform: uppercase;
+            pointer-events: none; backdrop-filter: blur(4px);
+        }
+      
+        /* HEADER : DÉDIÉ AU GPS AUTOMATIQUE */
+        #header { top: 20px; left: 20px; border-left: 4px solid #fff; min-width: 280px; }
+        #loc-display { color: #00d4ff; font-weight: bold; }
+        #telemetry-display { font-size: 0.9em; margin-top: 5px; border-top: 1px solid #222; padding-top: 5px; }
+        /* HUD : DÉDIÉ AU CLIC MANUEL */
+        #data-hud {
+            bottom: 20px; left: 20px; width: 300px; pointer-events: none;
+            border-bottom: 4px solid #00d4ff;
+            font-family: 'Segoe UI';
+        }
+        .hud-label { color: #00d4ff; font-size:1.1em; margin-bottom: 2px; }
+        .hud-value { font-size: 0.85em; margin-bottom: 10px; letter-spacing: 1px; }
+        #map::after {
+            content: ""; position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.05) 50%);
+            background-size: 100% 4px; pointer-events: none; z-index: 1000;
+        }
+        .leaflet-tile-container { filter: brightness(0.5) contrast(1.2) saturate(0.5); }
+    </style>
+</head>
+<body>
+<div id="header" class="ui-panel">
+    <div id="zion-title">VEUILLEZ PATIENTER...</div>
+    <div id="loc-display">INIT_SEQ...</div>
+  
+    <div id="telemetry-display">
+        <div id="h-coords" style="margin-bottom: 2px;">0.0000 | 0.0000</div>
+        <div id="h-alt" style="font-weight: bold;">ALT GPS: ---</div>
+        <div id="h-sats" style="font-size: 0.85em; color: #aaa;">Sats de référence: ---</div>
+        <div id="h-speed" style="font-size: 0.85em; color: #aaa;">Vitesse: ---</div>
+        <div id="h-hydro" style="color: #00d4ff; font-size: 0.8em; margin-top:3px; display:none;"></div>
+        <div id="h-roads" style="color: #ff6600; font-size: 0.8em; margin-top:3px; display:none;"></div>
+    </div>
+    <div id="clock-display" style="color: #00d4ff; font-size: 1.5em; border-top: 1px solid #333; margin-top: 5px; padding-top: 5px;">00:00:00</div>
+</div>
+<div id="data-hud" class="ui-panel">
+    <div class="hud-label">COORDONNEES (CURSEUR)</div>
+    <div class="hud-value"><span id="hud-lat">0.0000</span> N | <span id="hud-lon">0.0000</span> E</div>
+  
+    <div class="hud-label">ALTITUDE (TERRAIN)</div>
+    <div class="hud-value">ALT: <span id="hud-alt">CLIQUEZ SUR UNE ZONE POUR AFFICHER LE RELIEF LE PLUS ELEVE DANS UN RAYON DE 300KM</span></div>
+  
+    <div class="hud-label">JURISDICTION</div>
+    <div id="hud-geo" class="hud-value">CLIQUEZ SUR UNE ZONE POUR AFFICHER LES INFORMATIONS DETAILLEES</div>
+    <div id="road-sector" style="display:none">
+        <div class="hud-label" style="color:#ff6600">Route</div>
+        <div id="hud-road" class="hud-value" style="color:#ff6600">---</div>
+    </div>
+    <div id="water-sector" style="display:none">
+        <div class="hud-label" style="color:#00d4ff">Réseau Hydrographique</div>
+        <div id="hud-water" class="hud-value" style="color:#00d4ff">---</div>
+    </div>
+    <div style="margin-top:8px; border-top:1px solid #222; padding-top:8px;">
+        <div class="hud-label">SÉLECTION</div>
+        <div class="hud-value">Place: <span id="sel-label">Aucune</span></div>
+        <div class="hud-value">Coords: <span id="sel-coords">---</span></div>
+        <div class="hud-value">Distance: <span id="sel-distance">---</span></div>
+        <div style="margin-top:6px;"><button id="clear-selection-btn" onclick="clearAllSelection()" style="background:#222;color:#fff;border:1px solid #ff4444;padding:6px;cursor:pointer;">EFFACER SÉLECTION</button></div>
+    </div>
+</div>
+<div id="map"></div>
+<button id="recenter-btn" onclick="recenterMap(map)">[POSITION ACTUELLE]</button>
+<button id="url-marker-btn" onclick="recenterToURLLocation(map)" style="display:none;">[LOCATION URL]</button>
+
+<!-- Toggles pour visibilité des couches -->
+<div id="layer-toggles">
+    <label class="toggle-switch">
+        <input type="checkbox" id="toggle-water" onchange="toggleLayer('water', this.checked)">
+        <span class="toggle-slider"></span>
+        <span class="toggle-label">HYDRO</span>
+    </label>
+    <label class="toggle-switch">
+        <input type="checkbox" id="toggle-roads" onchange="toggleLayer('roads', this.checked)">
+        <span class="toggle-slider"></span>
+        <span class="toggle-label">ROUTES</span>
+    </label>
+</div>
+
+<!-- Manual entry opener (top-right) -->
+<div id="manual-control-top">
+    <button id="manual-open-btn" onclick="openManualPanel()">MANUEL</button>
+</div>
+
+<!-- Theme toggle (moved to bottom-right) -->
+<div id="theme-toggle-top">
+    <label class="toggle-switch">
+        <input type="checkbox" id="toggle-theme" checked onchange="toggleThemeSwitch(this.checked)">
+        <span class="toggle-slider"></span>
+        <span class="toggle-label">JOUR</span>
+    </label>
+</div>
+
+<!-- Mode toggle (moved to bottom-right) -->
+<div id="mode-toggle-top">
+    <label class="toggle-switch">
+        <input type="checkbox" id="toggle-mode" onchange="toggleClickMode(this.checked)">
+        <span class="toggle-slider"></span>
+        <span class="toggle-label" id="mode-label">CLIC</span>
+    </label>
+</div>
+
+<!-- Recording toggle (new) -->
+<div id="recording-toggle-top">
+    <label class="toggle-switch">
+        <input type="checkbox" id="toggle-recording" onchange="toggleRecording(this.checked)">
+        <span class="toggle-slider"></span>
+        <span class="toggle-label" id="recording-label">ENREG</span>
+    </label>
+</div>
+
+<!-- Manual input panel (hidden by default) -->
+<div id="manual-panel" class="ui-panel" style="display:none; top:18px; right:18px;">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+        <div style="font-weight:bold; color:#00d4ff;">ENTRÉE MANUELLE</div>
+        <div>
+            <button onclick="closeManualPanel()" style="background:#222;color:#fff;border:none;padding:4px 6px;cursor:pointer;">FERMER</button>
+        </div>
+    </div>
+    <div style="margin-top:8px;">
+        <label style="font-size:0.85em">Pays / Région</label>
+        <div style="position:relative;">
+            <input id="manual-region" type="text" placeholder="Nom du pays ou région" style="width:100%; margin-top:4px; padding:6px;" oninput="onManualRegionInput(this.value)">
+            <div id="manual-suggestions" class="suggestions" style="display:none;"></div>
+        </div>
+    </div>
+    <div style="margin-top:8px; display:flex; gap:6px;">
+        <div style="flex:1;">
+            <label style="font-size:0.85em">Latitude</label>
+            <input id="manual-lat" type="text" placeholder="ex: 48.8566" style="width:100%; margin-top:4px; padding:6px;">
+        </div>
+        <div style="flex:1;">
+            <label style="font-size:0.85em">Longitude</label>
+            <input id="manual-lon" type="text" placeholder="ex: 2.3522" style="width:100%; margin-top:4px; padding:6px;">
+        </div>
+    </div>
+    <div style="margin-top:12px; border-top:1px solid rgba(0,212,255,0.3); padding-top:8px;">
+        <label style="font-size:0.85em; color:#00ff88;">POINTS ENREGISTRÉS</label>
+        <select id="saved-locations-select" style="width:100%; margin-top:4px; padding:6px; background:#222; color:#fff; border:1px solid #00ff88; cursor:pointer;">
+            <option value="">-- Sélectionner un point --</option>
+        </select>
+    </div>
+    <div style="margin-top:8px; display:flex; gap:8px; justify-content:flex-end;">
+        <button onclick="clearManualSelection()" style="background:#333;color:#fff;border:none;padding:6px 8px;cursor:pointer;">EFFACER</button>
+        <button onclick="submitManualSelection()" style="background:#00d4ff;color:#000;border:none;padding:6px 8px;cursor:pointer;">SÉLECTIONNER</button>
+    </div>
+</div>
+
+<script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+<script src="leaflet.js"></script>
+<script>
+    // --- DETECTION CONTEXTE PYSIDE6 ---
+    const isPySide6 = navigator.userAgent.includes('PySide') || navigator.userAgent.includes('PyQt') || window.location.protocol === 'qrc:' || !navigator.onLine;
+    const OPTIMIZATION_MODE = isPySide6 ? 'HEAVY' : 'NORMAL';
+    
+    // Configuration de polling selon le contexte
+    const GPS_POLL_INTERVAL = isPySide6 ? 2000 : 1000; // 2s en PySide6, 1s en navigateur
+    const ENABLE_SCAN_ON_MOVE = !isPySide6; // Scan à la souris uniquement en navigateur
+    
+    const map = L.map('map', {
+        zoomControl: false,
+        attributionControl: false,
+        center: [9.0, 8.0],
+        zoom: 6,
+        preferCanvas: true,
+        renderer: L.canvas({ padding: 0.5 })
+    });
+    map.createPane('relief').style.zIndex = 200;
+    map.createPane('borders').style.zIndex = 400;
+    map.createPane('water').style.zIndex = 500;
+    map.createPane('roads').style.zIndex = 350;
+    const s_country = { color: "#444", weight: 1, fillColor: "transparent", fillOpacity: 0 };
+    const s_water = { color: "#00d4ff", weight: 1, fillColor: "#00d4ff", fillOpacity: 0.4 };
+    const s_water_points = { color: "#00d4ff", weight: 2, fillColor: "#00d4ff", fillOpacity: 0.8 };
+    const s_roads = { color: "#ff6600", weight: 1.5, fillColor: "transparent", fillOpacity: 0 };
+    let elevationLayer, mainLayer, provinceLayer, waterLayer, waterPointsLayer, roadsLayer;
+    // --- INTEGRATION DU MODULE MARQUEUR (DÉBUT) ---
+    // Injection du CSS spécifique au radar et bouton
+    const style = document.createElement('style');
+    style.innerHTML = `
+        .gps-pulse-wrapper { display: flex; justify-content: center; align-items: center; }
+        .gps-dot {
+            width: 12px; height: 12px;
+            background: #00d4ff; border: 2px solid #fff;
+            border-radius: 50%; box-shadow: 0 0 10px #00d4ff;
+            z-index: 2;
+        }
+        .gps-pulse {
+            position: absolute; width: 12px; height: 12px;
+            border: 2px solid #00d4ff; border-radius: 50%;
+            animation: pulse-ring 2s infinite; z-index: 1;
+        }
+        @keyframes pulse-ring {
+            0% { transform: scale(1); opacity: 1; }
+            100% { transform: scale(4); opacity: 0; }
+        }
+        #recenter-btn {
+            position: absolute; bottom: 6px; right: 18px;
+            z-index: 1002; background: rgba(0, 0, 0, 0.8);
+            border: 1px solid #00d4ff; color: #00d4ff;
+            padding: 10px; cursor: pointer; pointer-events: auto;
+            font-family: 'Consolas', monospace; font-size: 12px;
+            backdrop-filter: blur(4px); transition: 0.3s;
+        }
+        #recenter-btn:hover { background: #00d4ff; color: #000; }
+        
+        #url-marker-btn {
+            position: absolute; bottom: 6px; right: 140px;
+            z-index: 1002; background: rgba(0, 0, 0, 0.8);
+            border: 1px solid #ff6600; color: #ff6600;
+            padding: 10px; cursor: pointer; pointer-events: auto;
+            font-family: 'Consolas', monospace; font-size: 12px;
+            backdrop-filter: blur(4px); transition: 0.3s;
+        }
+        #url-marker-btn:hover { background: #ff6600; color: #000; }
+        
+        /* LAYER TOGGLES */
+        #layer-toggles {
+            position: absolute; bottom: 80px; right: 30px;
+            z-index: 1002; display: flex; flex-direction: column; gap: 10px;
+            pointer-events: auto;
+        }
+        /* ANIMATIONS @KEYFRAMES - Supprimées (transitions CSS utilisées à la place) */
+        
+        .toggle-switch {
+            display: flex; align-items: center; gap: 8px; cursor: pointer;
+            font-family: 'Consolas', monospace; font-size: 11px; color: #00d4ff;
+        }
+        .toggle-switch input {
+            display: none;
+        }
+        /* État par défaut (OFF) */
+        .toggle-slider {
+            width: 36px; height: 20px; background: #333;
+            border: 1px solid #00d4ff; border-radius: 10px;
+            position: relative;
+            cursor: pointer;
+            transition: background-color 0.3s ease, background 0.3s ease;
+        }
+        /* Dot sera créé en JavaScript */
+        .toggle-slider .toggle-dot {
+            position: absolute; width: 16px; height: 16px;
+            background: #00d4ff; border-radius: 50%;
+            top: 2px; left: 2px; box-shadow: 0 0 5px #00d4ff;
+            pointer-events: none;
+            transition: left 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        /* État ON (checkbox checked) */
+        .toggle-slider.active {
+            background: rgba(0, 212, 255, 0.2) !important;
+        }
+        .toggle-slider.active .toggle-dot {
+            left: 18px !important;
+        }
+        
+        .toggle-label {
+            min-width: 50px; font-weight: bold;
+            user-select: none; -webkit-user-select: none;
+            cursor: pointer;
+        }
+        
+        /* MARQUEUR ORANGE POUR COORDONNEES URL */
+        .url-marker-wrapper { display: flex; justify-content: center; align-items: center; }
+        .url-dot {
+            width: 12px; height: 12px;
+            background: #ff6600; border: 2px solid #fff;
+            border-radius: 50%; box-shadow: 0 0 10px #ff6600;
+            z-index: 2;
+        }
+        .url-pulse {
+            position: absolute; width: 12px; height: 12px;
+            border: 2px solid #ff6600; border-radius: 50%;
+            animation: url-pulse-ring 2s infinite; z-index: 1;
+        }
+        @keyframes url-pulse-ring {
+            0% { transform: scale(1); opacity: 1; }
+            100% { transform: scale(4); opacity: 0; }
+        }
+
+        /* THEME & MODE & LAYER TOGGLES (bottom-right stack) */
+        #theme-toggle-top, #mode-toggle-top, #layer-toggles { position: absolute; right: 18px; z-index: 1003; }
+        /* remontés pour éviter superposition avec le bouton 'position actuelle' */
+        #theme-toggle-top { bottom: 110px; }
+        #mode-toggle-top { bottom: 148px; }
+        #layer-toggles { bottom: 186px; display:flex; flex-direction:column; gap:10px; align-items:flex-end; }
+
+        /* Manual open button (placed above recenter, bottom-right) */
+        #manual-control-top { position: absolute; bottom: 56px; right: 18px; z-index: 1004; }
+        #manual-open-btn { background: rgba(0,0,0,0.8); color: #00d4ff; border: 1px solid #00d4ff; padding: 8px 10px; cursor: pointer; }
+        #manual-open-btn:hover { background: #00d4ff; color: #000; }
+
+        /* Manual panel (top-right floating) */
+        #manual-panel { position: absolute; z-index: 1005; width: 300px; border-left:4px solid #00d4ff; pointer-events: auto; }
+
+        /* Suggestion dropdown for manual input */
+        .suggestions { position: absolute; top: 40px; left: 0; right: 0; max-height: 160px; overflow:auto; background: rgba(0,0,0,0.9); color:#fff; border:1px solid #222; z-index:1006; font-size:0.9em; }
+        .suggestions div { padding:6px 8px; cursor:pointer; border-bottom:1px solid rgba(255,255,255,0.03); }
+        .suggestions div:hover { background: rgba(255,255,255,0.03); color:#00d4ff; }
+
+        /* Green marker style for manual selection */
+        .manual-marker-wrapper { display: flex; justify-content: center; align-items: center; }
+        .manual-dot { width: 12px; height: 12px; background: #00ff88; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 10px #00ff88; z-index: 2; }
+        .manual-pulse { position: absolute; width: 12px; height: 12px; border: 2px solid #00ff88; border-radius: 50%; animation: manual-pulse-ring 2s infinite; z-index: 1; }
+        @keyframes manual-pulse-ring { 0% { transform: scale(1); opacity: 1; } 100% { transform: scale(4); opacity: 0; } }
+
+        /* Grey click marker style */
+        .click-marker-wrapper { display: flex; justify-content: center; align-items: center; }
+        .click-dot { width: 10px; height: 10px; background: #888; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 6px #666; z-index: 2; }
+        .click-pulse { position: absolute; width: 12px; height: 12px; border: 2px solid #888; border-radius: 50%; animation: click-pulse-ring 2s infinite; z-index: 1; }
+        @keyframes click-pulse-ring { 0% { transform: scale(1); opacity: 0.9; } 100% { transform: scale(3.2); opacity: 0; } }
+
+        /* Green distance marker style */
+        .distance-marker-wrapper { display: flex; justify-content: center; align-items: center; }
+        .distance-dot { width: 10px; height: 10px; background: #00ff88; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 8px #00ff88; z-index: 2; }
+        .distance-pulse { position: absolute; width: 12px; height: 12px; border: 2px solid #00ff88; border-radius: 50%; animation: distance-pulse-ring 2s infinite; z-index: 1; }
+        @keyframes distance-pulse-ring { 0% { transform: scale(1); opacity: 0.9; } 100% { transform: scale(3.2); opacity: 0; } }
+
+        /* Red permanent recording marker style */
+        .recording-marker-wrapper { display: flex; justify-content: center; align-items: center; }
+        .recording-dot { width: 10px; height: 10px; background: #ff0000; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 8px #ff0000; z-index: 2; }
+        .recording-pulse { position: absolute; width: 12px; height: 12px; border: 2px solid #ff0000; border-radius: 50%; animation: recording-pulse-ring 2s infinite; z-index: 1; }
+        @keyframes recording-pulse-ring { 0% { transform: scale(1); opacity: 0.9; } 100% { transform: scale(3.2); opacity: 0; } }
+
+        /* Recording info popup */
+        .recording-info-popup { background: rgba(0, 0, 0, 0.95); border: 2px solid #ff0000; border-radius: 4px; padding: 8px; color: #ff0000; font-size: 11px; font-family: 'Consolas', monospace; max-width: 250px; }
+        .recording-info-popup .coord { color: #00ff88; margin-bottom: 3px; }
+        .recording-info-popup .location { color: #00d4ff; margin-bottom: 3px; }
+        .recording-info-popup .datetime { color: #aaa; margin-bottom: 2px; font-size: 10px; }
+
+        /* THEME & MODE & LAYER & RECORDING TOGGLES (bottom-right stack) */
+        #theme-toggle-top, #mode-toggle-top, #layer-toggles, #recording-toggle-top { position: absolute; right: 18px; z-index: 1003; }
+        /* remontés pour éviter superposition avec le bouton 'position actuelle' */
+        #theme-toggle-top { bottom: 110px; }
+        #mode-toggle-top { bottom: 148px; }
+        #layer-toggles { bottom: 186px; display:flex; flex-direction:column; gap:10px; align-items:flex-end; }
+        /* moved recording toggle slightly higher to avoid overlap */
+        #recording-toggle-top { bottom: 260px; }
+        body.light { background: #ffffff; color: #000000; }
+        body.light #map { background: #ffffff !important; }
+        body.light .ui-panel { background: rgba(255,255,255,0.95); border-color: #ddd; color: #000; }
+        body.light .hud-label { color: #0077aa; }
+        body.light .hud-value { color: #000; }
+        body.light #h-hydro, body.light #hud-water { color: #0077aa; }
+        body.light #h-roads, body.light #hud-road { color: #ff6600; }
+        body.light #h-sats, body.light #h-speed { color: #444 !important; }
+        body.light .leaflet-tile-container { filter: brightness(1) contrast(1) saturate(1); }
+        body.light #recenter-btn { background: rgba(255,255,255,0.95); border-color: #222; color: #000; }
+        body.light #recenter-btn:hover { background: #222; color: #fff; }
+        body.light #url-marker-btn { background: rgba(255,255,255,0.95); border-color: #222; color: #000; }
+        body.light #url-marker-btn:hover { background: #222; color: #fff; }
+        body.light #manual-open-btn { background: rgba(255,255,255,0.95); border-color: #222; color: #000; }
+        body.light #manual-open-btn:hover { background: #222; color: #fff; }
+        body.light #clear-selection-btn { background: rgba(255,255,255,0.95); border-color: #222; color: #000; }
+        body.light #clear-selection-btn:hover { background: #222; color: #fff; }
+        
+        /* Recording marker styles in light theme */
+        body.light .recording-info-popup { background: rgba(255, 255, 255, 0.95); border-color: #ff0000; color: #ff0000; }
+        body.light .recording-info-popup .coord { color: #00aa44; }
+        body.light .recording-info-popup .location { color: #0077aa; }
+        body.light .recording-info-popup .datetime { color: #666; }
+        
+        /* Light theme toggle switch styles */
+        body.light .toggle-switch { color: #000; }
+        body.light .toggle-slider { border-color: #333; background: #ccc; }
+        body.light .toggle-slider .toggle-dot { background: #333; box-shadow: 0 0 5px #333; }
+        body.light .toggle-label { color: #000; }
+    `;
+    document.head.appendChild(style);
+    let gpsMarker = null;
+    let lastPos = null;
+    let firstLock = true;
+    let urlMarker = null;
+    let urlMarkerPos = null;
+    
+    // --- RECORDING MARKERS & DATA ---
+    let recordingEnabled = false;
+    let recordingMarkers = {}; // key: "lat,lon", value: { marker, data { lat, lon, location, timestamp } }
+    let lastClickTime = 0;
+    let lastClickPos = null;
+    let clickCount = 0;
+    let longPressTimer = null;
+    let longPressThreshold = 800; // ms required to consider a press as long
+    let bridgeReady = false; // flag to ensure bridge is connected before using it
+    
+    // --- PARSING DES PARAMETRES URL ---
+    function getURLParameters() {
+        const params = new URLSearchParams(window.location.search);
+        const lat = params.get('lat');
+        const lon = params.get('lon');
+        if (lat !== null && lon !== null) {
+            const latNum = parseFloat(lat);
+            const lonNum = parseFloat(lon);
+            if (!isNaN(latNum) && !isNaN(lonNum)) {
+                return { lat: latNum, lon: lonNum };
+            }
+        }
+        return null;
+    }
+    
+    function updateURLMarker(pos, mapInstance) {
+        urlMarkerPos = pos;
+        const markerHTML = `<div class="url-marker-wrapper"><div class="url-dot"></div><div class="url-pulse"></div></div>`;
+        if (!urlMarker) {
+            urlMarker = L.marker(pos, {
+                icon: L.divIcon({ html: markerHTML, className: '', iconSize: [12, 12], iconAnchor: [6, 6] })
+            }).addTo(mapInstance);
+        } else { 
+            urlMarker.setLatLng(pos); 
+        }
+        // Centre la carte sur le marqueur URL au première fois
+        if (firstLock) { 
+            mapInstance.setView(pos, 9); 
+            firstLock = false; 
+        }
+    }
+    
+    function recenterMap(mapInstance) {
+        if (lastPos) { mapInstance.setView(lastPos, 9); }
+    }
+    
+    function recenterToURLLocation(mapInstance) {
+        if (urlMarkerPos) { mapInstance.setView(urlMarkerPos, 14); }
+    }
+    function toggleThemeSwitch(isChecked) {
+        const body = document.body;
+        const label = document.querySelector('#theme-toggle-top .toggle-label');
+        if (isChecked) {
+            body.classList.add('light');
+            if (label) label.innerText = 'JOUR';
+        } else {
+            body.classList.remove('light');
+            if (label) label.innerText = 'NUIT';
+        }
+    }
+    function toggleLayer(layerType, isVisible) {
+        if (layerType === 'water' && waterLayer) {
+            try {
+                if (isVisible) map.addLayer(waterLayer);
+                else map.removeLayer(waterLayer);
+            } catch (e) {}
+        } else if (layerType === 'roads' && roadsLayer) {
+            try {
+                if (isVisible) map.addLayer(roadsLayer);
+                else map.removeLayer(roadsLayer);
+            } catch (e) {}
+        }
+    }
+    // Click mode: false = simple click (display coords), true = distance calculation
+    let clickModeDistance = false;
+    let distanceLine = null;
+    let distanceMarker = null;
+
+    function toggleClickMode(isDistance) {
+        clickModeDistance = !!isDistance;
+        const label = document.getElementById('mode-label');
+        if (label) label.innerText = clickModeDistance ? 'DIST' : 'CLIC';
+        // remove any existing distance graphics when switching back to click
+        if (!clickModeDistance) {
+            try { if (distanceLine) { map.removeLayer(distanceLine); distanceLine = null; } } catch (e) {}
+            try { if (distanceMarker) { map.removeLayer(distanceMarker); distanceMarker = null; } } catch (e) {}
+            map.closePopup();
+        }
+    }
+
+    function haversine(lat1, lon1, lat2, lon2) {
+        const toRad = (v) => v * Math.PI / 180;
+        const R = 6371.0; // km
+        const dLat = toRad(lat2 - lat1);
+        const dLon = toRad(lon2 - lon1);
+        const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+                  Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+                  Math.sin(dLon/2) * Math.sin(dLon/2);
+        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        return R * c;
+    }
+    
+    // --- RECORDING FUNCTIONS ---
+    function toggleRecording(isEnabled) {
+        recordingEnabled = !!isEnabled;
+        const label = document.getElementById('recording-label');
+        if (label) label.innerText = recordingEnabled ? 'ENREG✓' : 'ENREG';
+        
+        // Toggle visibility of all recording markers
+        if (!recordingEnabled) {
+            // Hide all recording markers if disabled
+            Object.keys(recordingMarkers).forEach(key => {
+                try { if (recordingMarkers[key].marker) { map.removeLayer(recordingMarkers[key].marker); } } catch (e) {}
+            });
+        } else {
+            // Show all recording markers if enabled
+            Object.keys(recordingMarkers).forEach(key => {
+                try { 
+                    const marker = recordingMarkers[key].marker;
+                    if (marker && !map.hasLayer(marker)) {
+                        map.addLayer(marker);
+                    }
+                } catch (e) {}
+            });
+        }
+    }
+    
+    function createRecordingMarker(latlng, location) {
+        const markerHTML = `<div class="recording-marker-wrapper"><div class="recording-dot"></div><div class="recording-pulse"></div></div>`;
+        const marker = L.marker(latlng, {
+            icon: L.divIcon({ html: markerHTML, className: '', iconSize: [12, 12], iconAnchor: [6, 6] })
+        });
+        
+        const now = new Date();
+        const timestamp = now.toLocaleString('fr-FR');
+        
+        const data = {
+            lat: latlng.lat,
+            lon: latlng.lng,
+            location: location,
+            timestamp: timestamp
+        };
+        
+        // Create popup content
+        const popupContent = `
+            <div class="recording-info-popup">
+                <div class="coord">${latlng.lat.toFixed(5)}, ${latlng.lng.toFixed(5)}</div>
+                <div class="location">${location || 'Zone inconnue'}</div>
+                <div class="datetime">${timestamp}</div>
+            </div>
+        `;
+        
+        marker.bindPopup(popupContent, { closeButton: false, autoClose: false });
+        
+        // Show popup on hover
+        marker.on('mouseover', () => { marker.openPopup(); });
+        marker.on('mouseout', () => { marker.closePopup(); });
+        marker.on('click', (e) => { 
+            e.originalEvent.stopPropagation();
+            marker.togglePopup(); 
+        });
+        
+        // Long-press on marker to remove (for devices and desktop)
+        let _markerLongTimer = null;
+        const startMarkerLongPress = () => {
+            try { if (!recordingEnabled) return; } catch (e) {}
+            _markerLongTimer = setTimeout(() => {
+                try { removeRecordingMarker(latlng); } catch (e) {}
+            }, longPressThreshold);
+        };
+        const clearMarkerLongPress = () => { try { if (_markerLongTimer) { clearTimeout(_markerLongTimer); _markerLongTimer = null; } } catch(e){} };
+
+        marker.on('mousedown', (ev) => { startMarkerLongPress(); });
+        marker.on('mouseup', (ev) => { clearMarkerLongPress(); });
+        marker.on('mouseout', (ev) => { clearMarkerLongPress(); });
+        marker.on('touchstart', (ev) => { startMarkerLongPress(); });
+        marker.on('touchend', (ev) => { clearMarkerLongPress(); });
+        
+        return { marker, data };
+    }
+    
+    function addRecordingMarker(latlng, location) {
+        const key = latlng.lat.toFixed(5) + ',' + latlng.lng.toFixed(5);
+        
+        if (recordingMarkers[key]) {
+            // Marker already exists, don't add duplicate
+            return;
+        }
+        
+        const markerObj = createRecordingMarker(latlng, location);
+        recordingMarkers[key] = markerObj;
+        
+        if (recordingEnabled) {
+            markerObj.marker.addTo(map);
+        }
+        
+        // Always persist to bridge if ready, otherwise queue and retry
+        try {
+            const ts = markerObj.data.timestamp || new Date().toLocaleString('fr-FR');
+            if (bridgeReady && window.pybridge && typeof window.pybridge.addLocation === 'function') {
+                window.pybridge.addLocation(markerObj.data.lat, markerObj.data.lon, markerObj.data.location || '', ts);
+            } else if (bridgeReady) {
+                // Bridge ready but no method - should not happen, save to localStorage as fallback
+                saveRecordingMarkers();
+            } else {
+                // Bridge not ready yet - retry in a moment
+                setTimeout(() => {
+                    try {
+                        window.pybridge.addLocation(markerObj.data.lat, markerObj.data.lon, markerObj.data.location || '', ts);
+                    } catch (e) { saveRecordingMarkers(); }
+                }, 500);
+            }
+        } catch (e) { saveRecordingMarkers(); }
+    }
+    
+    function removeRecordingMarker(latlng) {
+        const key = latlng.lat.toFixed(5) + ',' + latlng.lng.toFixed(5);
+        
+        if (recordingMarkers[key]) {
+            try { map.removeLayer(recordingMarkers[key].marker); } catch (e) {}
+            delete recordingMarkers[key];
+            try {
+                if (bridgeReady && window.pybridge && typeof window.pybridge.removeLocation === 'function') {
+                    window.pybridge.removeLocation(latlng.lat, latlng.lng);
+                } else {
+                    saveRecordingMarkers();
+                }
+            } catch (e) { saveRecordingMarkers(); }
+        }
+    }
+    
+    function saveRecordingMarkers() {
+        try {
+            const data = Object.keys(recordingMarkers).map(key => recordingMarkers[key].data);
+            // Bridge has priority for persistence
+            if (bridgeReady && window.pybridge && typeof window.pybridge.addLocation === 'function') {
+                try {
+                    data.forEach(d => {
+                        try { window.pybridge.addLocation(d.lat, d.lon, d.location || '', d.timestamp || ''); } catch(e){}
+                    });
+                    return; // Don't fall back to localStorage if bridge is working
+                } catch(e){ console.warn('Bridge save failed:', e); }
+            }
+            // Fallback to localStorage
+            localStorage.setItem('recordingMarkers', JSON.stringify(data));
+        } catch (e) {
+            console.warn("Cannot save recording markers:", e);
+        }
+    }
+    
+    function loadRecordingMarkers() {
+        console.log('[loadRecordingMarkers] Starting...');
+        
+        // MÉTHODE 1: Charger directement via fetch du fichier JSON (le plus fiable)
+        fetch('journal-data/savedlocations.json')
+            .then(response => {
+                console.log('[loadRecordingMarkers] Fetch response status:', response.status);
+                if (!response.ok) {
+                    throw new Error('HTTP error, status: ' + response.status);
+                }
+                return response.json();
+            })
+            .then(data => {
+                console.log('[loadRecordingMarkers] Data loaded from JSON file:', data);
+                console.log('[loadRecordingMarkers] Data is array:', Array.isArray(data));
+                console.log('[loadRecordingMarkers] Data length:', data ? data.length : 'null');
+                
+                if (!Array.isArray(data)) {
+                    console.warn('[loadRecordingMarkers] Data is not an array, converting...');
+                    data = [];
+                }
+                
+                data.forEach((item, idx) => {
+                    console.log('[loadRecordingMarkers] Processing item', idx, ':', item);
+                    try {
+                        const latlng = L.latLng(item.lat, item.lon);
+                        const markerObj = createRecordingMarker(latlng, item.location);
+                        
+                        markerObj.data.timestamp = item.timestamp || markerObj.data.timestamp;
+                        const popupContent = `
+                            <div class="recording-info-popup">
+                                <div class="coord">${latlng.lat.toFixed(5)}, ${latlng.lng.toFixed(5)}</div>
+                                <div class="location">${item.location || 'Zone inconnue'}</div>
+                                <div class="datetime">${markerObj.data.timestamp}</div>
+                            </div>
+                        `;
+                        markerObj.marker.setPopupContent(popupContent);
+                        
+                        const key = item.lat.toFixed(5) + ',' + item.lon.toFixed(5);
+                        recordingMarkers[key] = markerObj;
+                        
+                        // TOUJOURS afficher
+                        try {
+                            console.log('[loadRecordingMarkers] Adding marker to map:', item.location);
+                            markerObj.marker.addTo(map);
+                            console.log('[loadRecordingMarkers] Marker added successfully');
+                        } catch (e) {
+                            console.warn('[loadRecordingMarkers] Error adding marker:', e);
+                        }
+                    } catch (e) {
+                        console.warn('[loadRecordingMarkers] Error processing item:', e);
+                    }
+                });
+                
+                console.log('[loadRecordingMarkers] Successfully loaded', Object.keys(recordingMarkers).length, 'markers from JSON file');
+            })
+            .catch(error => {
+                console.warn('[loadRecordingMarkers] Fetch failed:', error);
+                console.log('[loadRecordingMarkers] Falling back to bridge method...');
+                
+                // MÉTHODE 2: Fallback au bridge si fetch échoue
+                if (bridgeReady && window.pybridge && typeof window.pybridge.getSavedLocations === 'function') {
+                    try {
+                        const raw = window.pybridge.getSavedLocations();
+                        console.log('[loadRecordingMarkers] Bridge returned:', raw);
+                        const data = JSON.parse(raw || '[]');
+                        console.log('[loadRecordingMarkers] Bridge data parsed:', data);
+                        
+                        data.forEach(item => {
+                            const latlng = L.latLng(item.lat, item.lon);
+                            const markerObj = createRecordingMarker(latlng, item.location);
+                            markerObj.data.timestamp = item.timestamp || markerObj.data.timestamp;
+                            
+                            const popupContent = `
+                                <div class="recording-info-popup">
+                                    <div class="coord">${latlng.lat.toFixed(5)}, ${latlng.lng.toFixed(5)}</div>
+                                    <div class="location">${item.location || 'Zone inconnue'}</div>
+                                    <div class="datetime">${markerObj.data.timestamp}</div>
+                                </div>
+                            `;
+                            markerObj.marker.setPopupContent(popupContent);
+                            
+                            const key = item.lat.toFixed(5) + ',' + item.lon.toFixed(5);
+                            recordingMarkers[key] = markerObj;
+                            
+                            try {
+                                console.log('[loadRecordingMarkers] Adding bridge marker:', item.location);
+                                markerObj.marker.addTo(map);
+                            } catch (e) {
+                                console.warn('[loadRecordingMarkers] Error adding bridge marker:', e);
+                            }
+                        });
+                        console.log('[loadRecordingMarkers] Bridge method succeeded');
+                        return;
+                    } catch (e) {
+                        console.warn('[loadRecordingMarkers] Bridge method failed:', e);
+                    }
+                }
+                
+                // MÉTHODE 3: Fallback à localStorage
+                console.log('[loadRecordingMarkers] Falling back to localStorage...');
+                try {
+                    const data = JSON.parse(localStorage.getItem('recordingMarkers') || '[]');
+                    data.forEach(item => {
+                        const latlng = L.latLng(item.lat, item.lon);
+                        const markerObj = createRecordingMarker(latlng, item.location);
+                        markerObj.data.timestamp = item.timestamp || markerObj.data.timestamp;
+                        
+                        const popupContent = `
+                            <div class="recording-info-popup">
+                                <div class="coord">${latlng.lat.toFixed(5)}, ${latlng.lng.toFixed(5)}</div>
+                                <div class="location">${item.location || 'Zone inconnue'}</div>
+                                <div class="datetime">${markerObj.data.timestamp}</div>
+                            </div>
+                        `;
+                        markerObj.marker.setPopupContent(popupContent);
+                        
+                        const key = item.lat.toFixed(5) + ',' + item.lon.toFixed(5);
+                        recordingMarkers[key] = markerObj;
+                        
+                        try {
+                            console.log('[loadRecordingMarkers] Adding localStorage marker:', item.location);
+                            markerObj.marker.addTo(map);
+                        } catch (e) {
+                            console.warn('[loadRecordingMarkers] Error adding localStorage marker:', e);
+                        }
+                    });
+                    console.log('[loadRecordingMarkers] localStorage method succeeded');
+                } catch (e) {
+                    console.warn('[loadRecordingMarkers] All methods failed:', e);
+                }
+            });
+    }
+    
+    function loadSavedLocationsSelect() {
+        console.log('[loadSavedLocationsSelect] Loading saved locations for dropdown...');
+        
+        fetch('journal-data/savedlocations.json')
+            .then(response => {
+                if (!response.ok) throw new Error('Failed to load savedlocations.json');
+                return response.json();
+            })
+            .then(data => {
+                console.log('[loadSavedLocationsSelect] Data loaded:', data);
+                const select = document.getElementById('saved-locations-select');
+                if (!select) return;
+                
+                // Clear existing options except the placeholder
+                while (select.options.length > 1) {
+                    select.remove(1);
+                }
+                
+                if (!Array.isArray(data) || data.length === 0) {
+                    console.log('[loadSavedLocationsSelect] No saved locations found');
+                    return;
+                }
+                
+                // Add each saved location as an option
+                data.forEach((item, idx) => {
+                    try {
+                        const label = item.location || `Point ${idx + 1}`;
+                        const coords = `${item.lat.toFixed(4)}, ${item.lon.toFixed(4)}`;
+                        const optionText = `${label} (${coords})`;
+                        const option = document.createElement('option');
+                        option.value = JSON.stringify({ lat: item.lat, lon: item.lon, location: item.location });
+                        option.text = optionText;
+                        select.appendChild(option);
+                    } catch (e) {
+                        console.warn('[loadSavedLocationsSelect] Error adding option:', e);
+                    }
+                });
+                
+                console.log('[loadSavedLocationsSelect] Loaded', data.length, 'locations');
+            })
+            .catch(error => {
+                console.warn('[loadSavedLocationsSelect] Failed to load:', error);
+            });
+    }
+    
+    function navigateToSavedLocation() {
+        const select = document.getElementById('saved-locations-select');
+        if (!select || !select.value) return;
+        
+        try {
+            const data = JSON.parse(select.value);
+            const latlng = L.latLng(data.lat, data.lon);
+            
+            // Place manual marker and scan
+            placeManualMarkerAndScan(latlng, data.location || `${data.lat.toFixed(4)}, ${data.lon.toFixed(4)}`);
+            
+            console.log('[navigateToSavedLocation] Navigated to:', data.location);
+        } catch (e) {
+            console.warn('[navigateToSavedLocation] Error:', e);
+        }
+    }
+    
+    let accuracyCircle = null;
+    function updateGPSMarker(pos, mapInstance, accuracyRadius) {
+        lastPos = pos;
+        const markerHTML = `<div class="gps-pulse-wrapper"><div class="gps-dot"></div><div class="gps-pulse"></div></div>`;
+        if (!gpsMarker) {
+            gpsMarker = L.marker(pos, {
+                icon: L.divIcon({ html: markerHTML, className: '', iconSize: [12, 12], iconAnchor: [6, 6] })
+            }).addTo(mapInstance);
+        } else { gpsMarker.setLatLng(pos); }
+
+        // Update Accuracy Circle (25/100 transparent blue)
+        const radius = (typeof accuracyRadius === 'number' && !isNaN(accuracyRadius) && accuracyRadius > 0)
+            ? accuracyRadius
+            : 0;
+
+        if (radius > 0) {
+            if (!accuracyCircle) {
+                accuracyCircle = L.circle(pos, {
+                    radius: radius,
+                    color: '#00d4ff',
+                    fillColor: '#00d4ff',
+                    fillOpacity: 0.25,
+                    weight: 1,
+                    interactive: false
+                }).addTo(mapInstance);
+            } else {
+                accuracyCircle.setLatLng(pos);
+                accuracyCircle.setRadius(radius);
+            }
+        } else if (accuracyCircle) {
+            mapInstance.removeLayer(accuracyCircle);
+            accuracyCircle = null;
+        }
+
+        // Seulement centre sur GPS si pas de coordonnées URL
+        if (firstLock && !urlMarkerPos) { mapInstance.setView(pos, 14); firstLock = false; }
+    }
+    // --- INTEGRATION DU MODULE MARQUEUR (FIN) ---
+    // --- FONCTION DE SCAN UNIFIÉE ---
+    function executeScan(latlng, mode) {
+        let foundAlt = "LAND_MASS (NO_REF)";
+        let foundGeo = "INTERNATIONAL_WATERS";
+        let foundWater = null;
+        let foundRoad = null;
+        
+        // 1. Scan Altitude
+        if (elevationLayer) {
+            let minDistance = Infinity;
+            let bestAlt = null;
+            elevationLayer.eachLayer(l => {
+                const dist = latlng.distanceTo(l.getLatLng());
+                if (dist < 300000 && dist < minDistance) {
+                    minDistance = dist;
+                    const p = l.feature.properties;
+                    bestAlt = p.elevation || p.ELEVATION || p.elev_m;
+                }
+            });
+            if (bestAlt !== null) {
+                foundAlt = bestAlt + "m (REF: " + (minDistance / 1000).toFixed(0) + "km)";
+            }
+        }
+        
+        // 2. Scan Hydro
+        if (waterLayer) {
+            waterLayer.eachLayer(l => {
+                try {
+                    const bounds = l.getBounds();
+                    if (bounds && bounds.isValid() && bounds.pad(0.2).contains(latlng)) {
+                        foundWater = l.feature.properties.name || l.feature.properties.NAME || "UNNAMED_BODY";
+                    }
+                } catch (err) {}
+            });
+        }
+        
+        // 3. Scan Routes (approximation via sommets) - plus simple et robuste
+        if (roadsLayer) {
+            let minRoadDistance = Infinity;
+            roadsLayer.eachLayer(l => {
+                try {
+                    const geom = l.feature.geometry;
+                    const checkCoords = (coords) => {
+                        for (let i = 0; i < coords.length; i++) {
+                            const v = L.latLng(coords[i][1], coords[i][0]);
+                            const d = latlng.distanceTo(v);
+                            if (d < minRoadDistance) {
+                                minRoadDistance = d;
+                                const p = l.feature.properties;
+                                let roadName = p.name || p.NAME || p.label || p.LABEL || null;
+                                const roadType = p.type || "Road";
+                                foundRoad = roadName ? (roadName + " (" + roadType + ")") : roadType;
+                            }
+                        }
+                    };
+                    if (geom.type === 'LineString') checkCoords(geom.coordinates);
+                    else if (geom.type === 'MultiLineString') geom.coordinates.forEach(checkCoords);
+                } catch (err) {}
+            });
+            // Seuil d'acceptation (en mètres)
+            if (minRoadDistance > 5000) foundRoad = null;
+        }
+        
+        // 4. Scan Géo (Pays/Provinces)
+        if (mainLayer) {
+            mainLayer.eachLayer(l => {
+                if (l.getBounds().contains(latlng)) {
+                    foundGeo = l.feature.properties.NAME || l.feature.properties.name || foundGeo;
+                    if (mode === "MANUAL") { // Effet visuel seulement au clic manuel
+                        mainLayer.setStyle(s_country);
+                        l.setStyle({ color: '#00d4ff', weight: 3, fillColor: 'rgba(255,255,255,0.1)', fillOpacity: 0.2 });
+                    }
+                }
+            });
+        }
+        if (provinceLayer) {
+            provinceLayer.eachLayer(l => {
+                if (l.getBounds().contains(latlng)) {
+                    const pName = l.feature.properties.name || l.feature.properties.NAME;
+                    if(pName) foundGeo = pName + " (" + foundGeo + ")";
+                }
+            });
+        }
+        
+        // --- AFFICHAGE SÉPARÉ ---
+        if (mode === "AUTO_GPS") {
+            // Met à jour SEULEMENT le Header (Haut)
+            document.getElementById('loc-display').innerText = foundGeo.toUpperCase();
+          
+            const hHydro = document.getElementById('h-hydro');
+            if (foundWater) { hHydro.style.display = "block"; hHydro.innerText = "HYDROGRAPHIE: " + foundWater; }
+            else { hHydro.style.display = "none"; }
+            
+            const hRoads = document.getElementById('h-roads');
+            if (foundRoad) { hRoads.style.display = "block"; hRoads.innerText = "ROUTE: " + foundRoad; }
+            else { hRoads.style.display = "none"; }
+        } else {
+            // Met à jour SEULEMENT le HUD (Bas) - Clic Manuel
+            document.getElementById('hud-alt').innerText = foundAlt;
+            document.getElementById('hud-geo').innerText = foundGeo;
+            
+            // Affiche la route si trouvée en section séparée
+            const rs = document.getElementById('road-sector');
+            if (foundRoad) { 
+                rs.style.display = "block"; 
+                document.getElementById('hud-road').innerText = foundRoad; 
+            }
+            else { 
+                rs.style.display = "none"; 
+            }
+          
+            const ws = document.getElementById('water-sector');
+            if (foundWater) { ws.style.display = "block"; document.getElementById('hud-water').innerText = foundWater; }
+            else { ws.style.display = "none"; }
+        }
+    }
+    // EVENEMENTS
+    map.on('mousemove', (e) => {
+        document.getElementById('hud-lat').innerText = e.latlng.lat.toFixed(4);
+        document.getElementById('hud-lon').innerText = e.latlng.lng.toFixed(4);
+    });
+
+    map.on('click', (e) => {
+        // Handle recording markers with double-click for add
+        const currentTime = Date.now();
+        const timeDiff = currentTime - lastClickTime;
+        const posStr = e.latlng.lat.toFixed(6) + ',' + e.latlng.lng.toFixed(6);
+        const lastPosStr = lastClickPos ? (lastClickPos.lat.toFixed(6) + ',' + lastClickPos.lng.toFixed(6)) : '';
+
+        // Reset click count if more than 500ms since last click or different position
+        if (timeDiff > 500 || posStr !== lastPosStr) {
+            clickCount = 1;
+        } else {
+            clickCount++;
+        }
+
+        lastClickTime = currentTime;
+        lastClickPos = e.latlng;
+
+        // Recording: double click = add marker (reset count afterwards)
+        // Only allow recording if ENREG is ON and bridge is ready (or localStorage available)
+        if (recordingEnabled && clickCount === 2) {
+            if (bridgeReady || navigator.storage) { // Allow if bridge is ready or browser supports storage
+                const location = document.getElementById('hud-geo').innerText || 'Zone inconnue';
+                addRecordingMarker(e.latlng, location);
+                clickCount = 0;
+                return;
+            } else {
+                console.warn('Bridge not ready yet, cannot record marker');
+                clickCount = 0;
+                return;
+            }
+        }
+        
+        // Normal click behavior (if not recording mode or first click in recording)
+        // place a grey/green click marker at the clicked location
+        try {
+            if (clickMarker) { map.removeLayer(clickMarker); clickMarker = null; }
+        } catch (err) {}
+        
+        const markerColor = clickModeDistance ? 'distance' : 'click';
+        const clickHTML = markerColor === 'distance' 
+            ? `<div class="distance-marker-wrapper"><div class="distance-dot"></div><div class="distance-pulse"></div></div>`
+            : `<div class="click-marker-wrapper"><div class="click-dot"></div><div class="click-pulse"></div></div>`;
+        
+        try { 
+            clickMarker = L.marker(e.latlng, { icon: L.divIcon({ html: clickHTML, className: '', iconSize: [12,12], iconAnchor: [6,6] }) }).addTo(map); 
+            // shift the URL marker button left a bit so it doesn't overlap the current-position button
+            const urlBtn = document.getElementById('url-marker-btn');
+            if (urlBtn) { urlBtn.style.right = '220px'; }
+        } catch (err) {}
+
+        if (!clickModeDistance) {
+            // Mode simple: comme avant, exécute le scan manuel
+            executeScan(e.latlng, "MANUAL");
+            updateHUDSelection(`${e.latlng.lat.toFixed(4)}, ${e.latlng.lng.toFixed(4)}`, e.latlng, null);
+            return;
+        }
+
+        // Mode distance: trace une ligne entre la position actuelle (lastPos) et le point cliqué
+        if (!lastPos) {
+            executeScan(e.latlng, "MANUAL");
+            return;
+        }
+
+        try {
+            if (distanceLine) { map.removeLayer(distanceLine); distanceLine = null; }
+            if (distanceMarker) { map.removeLayer(distanceMarker); distanceMarker = null; }
+        } catch (err) {}
+
+        distanceLine = L.polyline([lastPos, e.latlng], { color: '#00ff88', weight: 3, pane: 'overlayPane' }).addTo(map);
+        distanceMarker = L.circleMarker(e.latlng, { radius: 6, color: '#00ff88', fillColor: '#00ff88', fillOpacity: 0.9 }).addTo(map);
+
+        const dkm = haversine(lastPos.lat, lastPos.lng, e.latlng.lat, e.latlng.lng);
+        L.popup({ closeButton: true }).setLatLng(e.latlng).setContent('Distance à vol d\'oiseau: ' + dkm.toFixed(2) + ' km').openOn(map);
+        updateHUDSelection('Distance cible', e.latlng, dkm);
+    });
+
+    // Long-press detection: remove recording marker when pressing and holding
+    map.on('mousedown', (e) => {
+        try { if (longPressTimer) { clearTimeout(longPressTimer); longPressTimer = null; } } catch (ee) {}
+        if (!recordingEnabled) return;
+        const pressLatLng = e.latlng;
+        longPressTimer = setTimeout(() => {
+            try {
+                removeRecordingMarker(pressLatLng);
+            } catch (err) {}
+            longPressTimer = null;
+        }, longPressThreshold);
+    });
+
+    map.on('mouseup', (e) => {
+        try { if (longPressTimer) { clearTimeout(longPressTimer); longPressTimer = null; } } catch (ee) {}
+    });
+
+    // Manual selection marker and panel handlers
+    let manualMarker = null;
+    let clickMarker = null; // grey marker for last clicked point
+
+    function openManualPanel() {
+        const p = document.getElementById('manual-panel');
+        if (p) p.style.display = 'block';
+    }
+    function closeManualPanel() {
+        const p = document.getElementById('manual-panel');
+        if (p) p.style.display = 'none';
+    }
+
+    function clearManualSelection() {
+        try { if (manualMarker) { map.removeLayer(manualMarker); manualMarker = null; } } catch (e) {}
+        map.closePopup();
+    }
+
+    // Autocomplete support: collect names from loaded geojson layers
+    let regionNames = [];
+    function collectRegionNames() {
+        try {
+            const names = new Set();
+            const pushName = (n) => { if (n && typeof n === 'string') names.add(n.trim()); };
+            if (mainLayer) {
+                mainLayer.eachLayer(l => {
+                    try {
+                        const p = l.feature && l.feature.properties;
+                        pushName(p && (p.NAME || p.name));
+                    } catch (e) {}
+                });
+            }
+            if (provinceLayer) {
+                provinceLayer.eachLayer(l => {
+                    try {
+                        const p = l.feature && l.feature.properties;
+                        pushName(p && (p.NAME || p.name));
+                    } catch (e) {}
+                });
+            }
+            regionNames = Array.from(names).filter(Boolean).sort((a,b)=>a.localeCompare(b));
+        } catch (e) { regionNames = []; }
+    }
+
+    function onManualRegionInput(q) {
+        const out = document.getElementById('manual-suggestions');
+        if (!out) return;
+        const qtrim = (q||'').trim();
+        if (qtrim.length < 2) { out.style.display='none'; out.innerHTML=''; return; }
+        const low = qtrim.toLowerCase();
+        const matches = regionNames.filter(n => n.toLowerCase().includes(low)).slice(0, 12);
+        if (matches.length === 0) { out.style.display='none'; out.innerHTML=''; return; }
+        out.innerHTML = matches.map(m => `<div data-name="${m.replace(/"/g,'&quot;')}">${m}</div>`).join('');
+        // attach event listeners
+        out.querySelectorAll('div').forEach(d => d.addEventListener('click', (ev) => {
+            const name = ev.currentTarget.getAttribute('data-name');
+            if (name) {
+                // hide suggestions and trigger selection
+                out.style.display = 'none'; out.innerHTML = '';
+                manualSuggestionClick(name);
+            }
+        }));
+        out.style.display = 'block';
+    }
+
+    function manualSuggestionClick(name) {
+        try { document.getElementById('manual-region').value = name; } catch (e) {}
+        // directly trigger region search & selection
+        try { const found = findAndSelectRegion(name); if (!found) alert('Région non trouvée.'); } catch (e) { submitManualSelection(); }
+    }
+
+    function submitManualSelection() {
+        const latTxt = document.getElementById('manual-lat').value.trim();
+        const lonTxt = document.getElementById('manual-lon').value.trim();
+        const regionTxt = document.getElementById('manual-region').value.trim();
+
+        // Prefer explicit coordinates if both provided
+        if (latTxt !== '' && lonTxt !== '') {
+            const lat = parseFloat(latTxt.replace(',', '.'));
+            const lon = parseFloat(lonTxt.replace(',', '.'));
+            if (!isNaN(lat) && !isNaN(lon)) {
+                const pos = L.latLng(lat, lon);
+                placeManualMarkerAndScan(pos, regionTxt || `${lat.toFixed(4)}, ${lon.toFixed(4)}`);
+                closeManualPanel();
+                return;
+            }
+        }
+
+        // Otherwise try to find region or country by name
+        if (regionTxt !== '') {
+            const found = findAndSelectRegion(regionTxt);
+            if (!found) alert('Région non trouvée dans les couches chargées.');
+            else closeManualPanel();
+            return;
+        }
+
+        alert('Veuillez entrer des coordonnées valides ou un nom de pays/région.');
+    }
+
+    function placeManualMarkerAndScan(latlng, label) {
+        try { if (manualMarker) { map.removeLayer(manualMarker); manualMarker = null; } } catch (e) {}
+        const markerHTML = `<div class="manual-marker-wrapper"><div class="manual-dot"></div><div class="manual-pulse"></div></div>`;
+        manualMarker = L.marker(latlng, { icon: L.divIcon({ html: markerHTML, className: '', iconSize: [12,12], iconAnchor: [6,6] }) }).addTo(map);
+        if (label) {
+            L.popup({ closeButton: true }).setLatLng(latlng).setContent(label).openOn(map);
+        }
+        executeScan(latlng, 'MANUAL');
+        // smooth zoom/fly to selection
+        try { map.flyTo(latlng, 9, { duration: 0.8 }); } catch (e) { try { map.setView(latlng, 9, { animate: true, duration: 0.8 }); } catch (e) {} }
+        // compute distance from current GPS position if available
+        let dkm = null;
+        try {
+            if (lastPos) {
+                dkm = haversine(lastPos.lat, lastPos.lng, latlng.lat, latlng.lng);
+            }
+        } catch (e) { dkm = null; }
+        updateHUDSelection(label || `${latlng.lat.toFixed(4)}, ${latlng.lng.toFixed(4)}`, latlng, dkm);
+    }
+
+    function findAndSelectRegion(query) {
+        const q = query.toLowerCase();
+        let foundLatLng = null;
+        // Search mainLayer
+        if (mainLayer) {
+            mainLayer.eachLayer(l => {
+                if (foundLatLng) return;
+                try {
+                    const props = l.feature && l.feature.properties;
+                    const name = (props && (props.NAME || props.name || '')).toString().toLowerCase();
+                    if (name && name.includes(q)) {
+                        const b = l.getBounds();
+                        foundLatLng = b.getCenter();
+                    }
+                } catch (e) {}
+            });
+        }
+        // If not found, search provinces
+        if (!foundLatLng && provinceLayer) {
+            provinceLayer.eachLayer(l => {
+                if (foundLatLng) return;
+                try {
+                    const props = l.feature && l.feature.properties;
+                    const name = (props && (props.NAME || props.name || '')).toString().toLowerCase();
+                    if (name && name.includes(q)) {
+                        const b = l.getBounds();
+                        foundLatLng = b.getCenter();
+                    }
+                } catch (e) {}
+            });
+        }
+
+        if (foundLatLng) {
+            placeManualMarkerAndScan(foundLatLng, query);
+            return true;
+        }
+        return false;
+    }
+
+    function updateHUDSelection(label, latlng, distanceKm) {
+        try {
+            const selLabel = document.getElementById('sel-label');
+            const selCoords = document.getElementById('sel-coords');
+            const selDist = document.getElementById('sel-distance');
+            if (selLabel) selLabel.innerText = label || '---';
+            if (selCoords) selCoords.innerText = latlng ? `${latlng.lat.toFixed(4)} N | ${latlng.lng.toFixed(4)} E` : '---';
+            if (selDist) selDist.innerText = (distanceKm === null || distanceKm === undefined) ? '---' : distanceKm.toFixed(2) + ' km';
+        } catch (e) {}
+    }
+
+    function clearAllSelection() {
+        try { if (manualMarker) { map.removeLayer(manualMarker); manualMarker = null; } } catch (e) {}
+        try { if (clickMarker) { map.removeLayer(clickMarker); clickMarker = null; } } catch (e) {}
+        // restore URL button position
+        try { const urlBtn = document.getElementById('url-marker-btn'); if (urlBtn) { urlBtn.style.right = '140px'; } } catch (e) {}
+        try { if (distanceLine) { map.removeLayer(distanceLine); distanceLine = null; } } catch (e) {}
+        try { if (distanceMarker) { map.removeLayer(distanceMarker); distanceMarker = null; } } catch (e) {}
+        try { map.closePopup(); } catch (e) {}
+        updateHUDSelection('Aucune', null, null);
+    }
+    // CHARGEMENT
+    async function addLayer(file, style, pane, type) {
+        try {
+            const response = await fetch(file);
+            const data = await response.json();
+
+            // En mode HEAVY (PyQt6), charger moins de données pour certaines couches
+            let layerData = data;
+            if (OPTIMIZATION_MODE === 'HEAVY' && (type === 'elevation' || type === 'water')) {
+                if (data.features) {
+                    layerData.features = data.features.filter((_, i) => i % 2 === 0);
+                }
+            }
+
+            const layer = L.geoJSON(layerData, {
+                pane: pane,
+                style: style,
+                interactive: (type === 'roads'),
+                onEachFeature: (feature, lyr) => {
+                    if (type === 'roads') {
+                        lyr.on('click', (e) => {
+                            executeScan(e.latlng, 'MANUAL');
+                        });
+                    }
+                },
+                pointToLayer: (f, ll) => L.circleMarker(ll, { radius: 0, interactive: false })
+            });
+
+            // Pour les couches volumineuses comme l'eau et les routes, conserver
+            // les entités individuelles dans un LayerGroup pour un contrôle plus fin.
+            if (type === 'water') {
+                if (!waterLayer) {
+                    waterLayer = L.layerGroup();
+                }
+                layer.eachLayer((child) => { waterLayer.addLayer(child); });
+                return waterLayer;
+            }
+
+            if (type === 'roads') {
+                if (!roadsLayer) {
+                    roadsLayer = L.layerGroup();
+                }
+                layer.eachLayer((child) => { roadsLayer.addLayer(child); });
+                return roadsLayer;
+            }
+
+            // Couches simples (élévation, pays, provinces) ajoutées telles quelles
+            layer.addTo(map);
+            if (type === 'elevation') elevationLayer = layer;
+            if (type === 'country') mainLayer = layer;
+            if (type === 'province') provinceLayer = layer;
+            return layer;
+        } catch (err) { console.error("Error loading:", file); }
+    }
+    async function bootstrap() {
+        // Vérifier les paramètres URL pour les coordonnées
+        const urlParams = getURLParameters();
+        if (urlParams) {
+            updateURLMarker(L.latLng(urlParams.lat, urlParams.lon), map);
+            document.getElementById('url-marker-btn').style.display = 'block';
+        }
+        
+        await addLayer('ne_110m_geography_regions_elevation_points.geojson', {}, 'relief', 'elevation');
+        await addLayer('ne_110m_rivers_lake_centerlines.geojson', s_water, 'water', 'water');
+        await addLayer('ne_110m_lakes.geojson', s_water, 'water', 'water');
+        await addLayer('ne_110m_admin_0_countries.geojson', s_country, 'borders', 'country');
+        await addLayer('ne_110m_admin_1_states_provinces.geojson', { color: "#222", weight: 0.5, fillOpacity: 0 }, 'borders', 'province');
+        await addLayer('ne_110m_roads.json', s_roads, 'roads', 'roads');
+      
+        // Initialisation du titre
+        document.getElementById('loc-display').innerText = "STATUT: OPERATIONNEL";
+        
+        // Loading of saved markers is performed after QWebChannel initialization
+        
+        // Build autocomplete index from loaded layers
+        try { collectRegionNames(); } catch (e) {}
+    }
+    // Initialize QWebChannel bridge if available, then bootstrap
+    try {
+        if (typeof QWebChannel !== 'undefined' && typeof qt !== 'undefined') {
+            new QWebChannel(qt.webChannelTransport, function(channel) {
+                window.pybridge = channel.objects.pybridge;
+                bridgeReady = true; // Mark bridge as ready
+                console.log('QWebChannel bridge ready');
+                try { loadRecordingMarkers(); } catch (e) { console.warn('Failed to load via bridge', e); }
+                bootstrap();
+                // Charger les points enregistrés dans le dropdown
+                setTimeout(() => { loadSavedLocationsSelect(); }, 500);
+            });
+        } else {
+            // no bridge available (normal browser); just load from localStorage
+            console.log('No QWebChannel detected, using localStorage fallback');
+            try { loadRecordingMarkers(); } catch (e) {}
+            bootstrap();
+            // Charger les points enregistrés dans le dropdown
+            setTimeout(() => { loadSavedLocationsSelect(); }, 500);
+        }
+    } catch (e) {
+        console.warn('WebChannel init failed, proceeding without bridge', e);
+        try { loadRecordingMarkers(); } catch (e) {}
+        bootstrap();
+        setTimeout(() => { loadSavedLocationsSelect(); }, 500);
+    }
+    // Défaut: désactiver les couches coûteuses pour économiser des ressources
+    (function setInitialLayerVisibility() {
+        const waterCb = document.getElementById('toggle-water');
+        const roadsCb = document.getElementById('toggle-roads');
+        // Si checkboxes présentes, forcer à false (off) au démarrage
+        if (waterCb) waterCb.checked = false;
+        if (roadsCb) roadsCb.checked = false;
+        // Retirer les couches si elles ont été ajoutées
+        if (typeof waterLayer !== 'undefined' && waterLayer) {
+            try { map.removeLayer(waterLayer); } catch (e) {}
+        }
+        if (typeof roadsLayer !== 'undefined' && roadsLayer) {
+            try { map.removeLayer(roadsLayer); } catch (e) {}
+        }
+    })();
+
+    // --- GESTION DES COMMANDES DU PYTHON ---
+    let manualMarkerMode = false; // Indique si nous sommes en mode de marqueur manuel
+    let currentManualMarker = null; // Stocke le marqueur manuel courant
+
+    function handlePyCommand(cmd) {
+        console.log('[PyCommand]', cmd);
+        
+        if (!cmd || !cmd.action) return;
+
+        const action = cmd.action;
+
+        if (action === 'place_manual_marker') {
+            // Place un marqueur ⚠ pour une sélection manuelle
+            manualMarkerMode = true;
+            const location = cmd.location || 'Manuel';
+            
+            // Utiliser les coordonnées du dernier clic ou du centre de la carte
+            let latlng = lastClickPos || map.getCenter();
+            
+            // Afficher une boîte de dialogue pour demander des coordonnées (si nécessaire)
+            const lat = prompt("Latitude du lieu manuel :", latlng.lat.toFixed(4));
+            if (lat === null) {
+                manualMarkerMode = false;
+                return; // Annulé
+            }
+            
+            const lon = prompt("Longitude du lieu manuel :", latlng.lng.toFixed(4));
+            if (lon === null) {
+                manualMarkerMode = false;
+                return; // Annulé
+            }
+            
+            try {
+                const newLat = parseFloat(lat.replace(',', '.'));
+                const newLon = parseFloat(lon.replace(',', '.'));
+                if (isNaN(newLat) || isNaN(newLon)) {
+                    alert('Coordonnées invalides');
+                    manualMarkerMode = false;
+                    return;
+                }
+                latlng = L.latLng(newLat, newLon);
+            } catch (e) {
+                manualMarkerMode = false;
+                return;
+            }
+
+            // Placer le marqueur ⚠
+            placeWarningMarker(latlng, location);
+
+            // Sauvegarder via le bridge
+            try {
+                const ts = new Date().toLocaleString('fr-FR');
+                if (bridgeReady && window.pybridge && typeof window.pybridge.addLocation === 'function') {
+                    window.pybridge.addLocation(latlng.lat, latlng.lng, location, ts);
+                }
+            } catch (e) { console.warn('Cannot save to bridge:', e); }
+
+            manualMarkerMode = false;
+        }
+        else if (action === 'place_warning_marker') {
+            // Place un marqueur ⚠ simple
+            const location = cmd.location || 'Inconnu';
+            let latlng = lastClickPos || map.getCenter();
+            placeWarningMarker(latlng, location);
+        }
+        else if (action === 'hide_regular_marker') {
+            // Cache le marqueur GPS
+            if (gpsMarker) {
+                try { map.removeLayer(gpsMarker); gpsMarker = null; } catch (e) {}
+            }
+        }
+        else if (action === 'hide_all_markers') {
+            // Cache tous les marqueurs
+            if (gpsMarker) {
+                try { map.removeLayer(gpsMarker); gpsMarker = null; } catch (e) {}
+            }
+            if (currentManualMarker) {
+                try { map.removeLayer(currentManualMarker); currentManualMarker = null; } catch (e) {}
+            }
+        }
+    }
+
+    function placeWarningMarker(latlng, label) {
+        // Retirer le marqueur précédent s'il existe
+        if (currentManualMarker) {
+            try { map.removeLayer(currentManualMarker); } catch (e) {}
+        }
+
+        // Créer un marqueur ⚠
+        const markerHTML = `<div style="font-size:24px;text-align:center;width:30px;height:30px;display:flex;align-items:center;justify-content:center;">⚠️</div>`;
+        currentManualMarker = L.marker(latlng, {
+            icon: L.divIcon({
+                html: markerHTML,
+                className: '',
+                iconSize: [30, 30],
+                iconAnchor: [15, 15]
+            })
+        }).addTo(map);
+
+        // Ajouter un popup avec le label
+        if (label) {
+            const popupContent = `<div style="text-align:center;"><strong>⚠️ ${label}</strong><br/>${latlng.lat.toFixed(5)}, ${latlng.lng.toFixed(5)}</div>`;
+            currentManualMarker.bindPopup(popupContent, { closeButton: true });
+            currentManualMarker.openPopup();
+        }
+
+        // Zoom sur le marqueur
+        try { map.flyTo(latlng, 11, { duration: 0.8 }); } catch (e) { map.setView(latlng, 11); }
+    }
+
+    function startClock() {
+        const clockElement = document.getElementById('clock-display');
+        setInterval(() => {
+            const now = new Date();
+            clockElement.innerText = now.toTimeString().split(' ')[0];
+        }, 1000);
+    }
+    startClock();
+    // Init theme based on toggle state
+    const themeCb = document.getElementById('toggle-theme');
+    if (themeCb) toggleThemeSwitch(themeCb.checked);
+    
+    // --- PYSIDE6 TOGGLE ANIMATION (CSS-BASED) ---
+    // Améliore la compatibilité avec PySide WebEngine
+    // Stratégie: Transitions CSS pures + JavaScript minimal pour modifier les classes
+    
+    function setupToggleSwitches() {
+        document.querySelectorAll('.toggle-switch input').forEach((checkbox) => {
+            const slider = checkbox.nextElementSibling;
+            if (!slider) return;
+            
+            // Créer le dot visible s'il n'existe pas
+            let dot = slider.querySelector('.toggle-dot');
+            if (!dot) {
+                dot = document.createElement('div');
+                dot.className = 'toggle-dot';
+                slider.appendChild(dot);
+            }
+            
+            // État initial basé sur le checkbox
+            if (checkbox.checked) {
+                slider.classList.add('active');
+            } else {
+                slider.classList.remove('active');
+            }
+            
+            // Event listener simple - laisser CSS gérer l'animation
+            checkbox.addEventListener('change', (e) => {
+                const slider = e.target.nextElementSibling;
+                if (slider) {
+                    if (e.target.checked) {
+                        slider.classList.add('active');
+                    } else {
+                        slider.classList.remove('active');
+                    }
+                }
+            });
+        });
+    }
+    
+    // Initialiser à la première charge
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', setupToggleSwitches);
+    } else {
+        setupToggleSwitches();
+    }
+    
+    // Re-initialiser après 500ms au cas où (pour garantir PySide)
+    setTimeout(setupToggleSwitches, 500);
+    
+    // Event listener pour la sélection des points enregistrés
+    const savedLocationsSelect = document.getElementById('saved-locations-select');
+    if (savedLocationsSelect) {
+        savedLocationsSelect.addEventListener('change', () => {
+            if (savedLocationsSelect.value) {
+                navigateToSavedLocation();
+                // Réinitialiser la sélection après
+                setTimeout(() => { savedLocationsSelect.value = ''; }, 100);
+            }
+        });
+    }
+   
+    // --- BLOC AUTO-TRACKING MIS À JOUR (JSON) ---
+    setInterval(async () => {
+        if (!mainLayer) return; // Attend le chargement
+        try {
+            const res = await fetch('journal-data/coords.json?t=' + Date.now());
+            if (!res.ok) return;
+            const data = await res.json();
+            if (!data || data.latitude === null || data.latitude === undefined || data.longitude === null || data.longitude === undefined) return;
+
+            const lat = parseFloat(data.latitude);
+            const lon = parseFloat(data.longitude);
+            if (isNaN(lat) || isNaN(lon)) return;
+
+            const pos = L.latLng(lat, lon);
+
+            let srcTxt = 'GPS';
+            if (typeof data.source === 'string' && data.source.trim() !== '') {
+                const rawSrc = data.source.trim().toUpperCase();
+                srcTxt = (rawSrc === 'IP') ? '⚠️ IP' : rawSrc;
+            } else if (data.fixQuality !== null && data.fixQuality !== undefined) {
+                const fq = parseInt(data.fixQuality, 10);
+                if (fq === 0) srcTxt = 'GPS (NO FIX)';
+                else if (fq === 2) srcTxt = 'DGPS';
+                else srcTxt = 'GPS';
+            }
+
+            document.getElementById('zion-title').innerText = 'SOURCE: ' + srcTxt;
+            document.getElementById('h-coords').innerText = `${lat.toFixed(4)} N | ${lon.toFixed(4)} E`;
+
+            const altVal = (data.altitude !== null && data.altitude !== undefined) ? parseFloat(data.altitude) : NaN;
+            document.getElementById('h-alt').innerText = !isNaN(altVal)
+                ? `ALT GPS: ${altVal.toFixed(1)}m`
+                : 'ALT GPS: N/A';
+
+            const satsEl = document.getElementById('h-sats');
+            if (satsEl) {
+                const nsatsVal = (data.nsats !== null && data.nsats !== undefined) ? parseInt(data.nsats, 10) : NaN;
+                satsEl.innerText = !isNaN(nsatsVal)
+                    ? `Sats de référence: ${nsatsVal}`
+                    : 'Sats de référence: ---';
+            }
+
+            const speedEl = document.getElementById('h-speed');
+            if (speedEl) {
+                const speedVal = (data.speed !== null && data.speed !== undefined) ? parseFloat(data.speed) : NaN;
+                speedEl.innerText = !isNaN(speedVal)
+                    ? `Vitesse: ${speedVal.toFixed(1)} km/h`
+                    : 'Vitesse: ---';
+            }
+
+            // Calcul du rayon d'imprécision horizontal équivalent (en mètres)
+            // HDOP * UERE (~5 m pour GPS civil standard) ou accuracy direct si fourni
+            let accuracyRadius = 0;
+            const accVal = (data.accuracy !== null && data.accuracy !== undefined) ? parseFloat(data.accuracy) : NaN;
+            const hdopVal = (data.hdop !== null && data.hdop !== undefined) ? parseFloat(data.hdop) : NaN;
+            const pdopVal = (data.pdop !== null && data.pdop !== undefined) ? parseFloat(data.pdop) : NaN;
+
+            if (!isNaN(accVal) && accVal > 0) {
+                accuracyRadius = accVal;
+            } else if (!isNaN(hdopVal) && hdopVal > 0 && hdopVal < 99) {
+                accuracyRadius = hdopVal * 5;
+            } else if (!isNaN(pdopVal) && pdopVal > 0 && pdopVal < 99) {
+                accuracyRadius = pdopVal * 5;
+            }
+
+            executeScan(pos, 'AUTO_GPS');
+            updateGPSMarker(pos, map, accuracyRadius);
+        } catch (e) {}
+    }, GPS_POLL_INTERVAL);
+</script>
+</body>
+</html>
