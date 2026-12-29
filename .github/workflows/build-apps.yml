@@ -126,8 +126,13 @@ jobs:
       - name: Build APK (${{ matrix.scale }})
         if: ${{ github.event.inputs.scale == '' || github.event.inputs.scale == 'all' || github.event.inputs.scale == matrix.scale }}
         run: |
+          SDK_MGR="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$SDK_MGR" ]; then
+            yes | "$SDK_MGR" --licenses >/dev/null || true
+            "$SDK_MGR" "platforms;android-34" "build-tools;34.0.0"
+          fi
           cd "build_android_${{ matrix.scale }}"
-          yes | buildozer -v android debug
+          buildozer -v android debug
 
       - name: Upload APK artifact
         if: ${{ github.event.inputs.scale == '' || github.event.inputs.scale == 'all' || github.event.inputs.scale == matrix.scale }}

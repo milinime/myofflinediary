@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import shutil
 from pathlib import Path
 
@@ -24,9 +25,10 @@ android.api = 34
 android.minapi = 24
 android.ndk = 25b
 android.archs = arm64-v8a
-android.bootstrap = webview
+p4a.bootstrap = webview
 android.allow_backup = True
-
+android.accept_sdk_license = True
+{sdk_lines}
 [buildozer]
 log_level = 2
 warn_on_root = 0
@@ -55,7 +57,19 @@ def prepare(scale: str, out_dir: Path) -> None:
     shutil.copy2(ROOT / "app" / "map_app.py", out_dir / "map_app.py")
     (out_dir / "scale.txt").write_text(scale, encoding="utf-8")
     (out_dir / "main.py").write_text(MAIN_PY.format(scale=scale), encoding="utf-8")
-    (out_dir / "buildozer.spec").write_text(BUILDOZER_SPEC.format(scale=scale), encoding="utf-8")
+    sdk_lines = []
+    android_home = os.environ.get("ANDROID_HOME", "")
+    if android_home and Path(android_home).exists():
+        sdk_lines.append(f"android.sdk_path = {android_home}")
+        sdk_lines.append("android.skip_update = True")
+    ndk_home = os.environ.get("ANDROID_NDK_HOME", "")
+    if ndk_home and Path(ndk_home).exists():
+        sdk_lines.append(f"android.ndk_path = {ndk_home}")
+
+    (out_dir / "buildozer.spec").write_text(
+        BUILDOZER_SPEC.format(scale=scale, sdk_lines="\n".join(sdk_lines)),
+        encoding="utf-8",
+    )
 
     web_dir = out_dir / "web"
     web_dir.mkdir(parents=True, exist_ok=True)
