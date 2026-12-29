@@ -1,0 +1,137 @@
+name: Build AppImage and APK
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "app/**"
+      - "packaging/**"
+      - ".github/workflows/build-apps.yml"
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Build target (all, appimage, apk)"
+        required: false
+        default: "all"
+      scale:
+        description: "Map scale (all, 10m, 50m, 110m)"
+        required: false
+        default: "all"
+
+permissions:
+  contents: read
+
+jobs:
+  build-appimage:
+    if: ${{ github.event.inputs.target != 'apk' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        scale: ["10m", "50m", "110m"]
+    steps:
+      - name: Check scale filter
+        if: ${{ github.event.inputs.scale != '' && github.event.inputs.scale != 'all' && github.event.inputs.scale != matrix.scale }}
+        run: echo "Skipping ${{ matrix.scale }}"
+
+      - name: Checkout
+        if: ${{ github.event.inputs.scale == '' || github.event.inputs.scale == 'all' || github.event.inputs.scale == matrix.scale }}
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        if: ${{ github.event.inputs.scale == '' || github.event.inputs.scale == 'all' || github.event.inputs.scale == matrix.scale }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Ensure GeoJSON data exists
+        if: ${{ github.event.inputs.scale == '' || github.event.inputs.scale == 'all' || github.event.inputs.scale == matrix.scale }}
+        run: python3 scripts/build_geo_data.py
+
+      - name: Install PyInstaller and appimagetool
+        if: ${{ github.event.inputs.scale == '' || github.event.inputs.scale == 'all' || github.event.inputs.scale == matrix.scale }}
+        run: |
+          pip install --upgrade pip pyinstaller
+          curl -fsSL -o /usr/local/bin/appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x /usr/local/bin/appimagetool
+
+      - name: Build AppImage (${{ matrix.scale }})
+        if: ${{ github.event.inputs.scale == '' || github.event.inputs.scale == 'all' || github.event.inputs.scale == matrix.scale }}
+        run: bash packaging/build_appimage.sh "${{ matrix.scale }}"
+
+      - name: Upload AppImage artifact
+        if: ${{ github.event.inputs.scale == '' || github.event.inputs.scale == 'all' || github.event.inputs.scale == matrix.scale }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: OfflineMap-${{ matrix.scale }}-AppImage
+          path: dist/OfflineMap-${{ matrix.scale }}-x86_64.AppImage
+
+  build-apk:
+    if: ${{ github.event.inputs.target != 'appimage' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        scale: ["10m", "50m", "110m"]
+    steps:
+      - name: Checkout
+        if: ${{ github.event.inputs.scale == '' || github.event.inputs.scale == 'all' || github.event.inputs.scale == matrix.scale }}
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        if: ${{ github.event.inputs.scale == '' || github.event.inputs.scale == 'all' || github.event.inputs.scale == matrix.scale }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Java 17
+        if: ${{ github.event.inputs.scale == '' || github.event.inputs.scale == 'all' || github.event.inputs.scale == matrix.scale }}
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Install Buildozer system dependencies
+        if: ${{ github.event.inputs.scale == '' || github.event.inputs.scale == 'all' || github.event.inputs.scale == matrix.scale }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            autoconf automake libtool pkg-config zlib1g-dev \
+            libncurses-dev cmake lld ccache unzip zip git
+          pip install --upgrade pip buildozer cython
+
+      - name: Ensure GeoJSON data exists
+        if: ${{ github.event.inputs.scale == '' || github.event.inputs.scale == 'all' || github.event.inputs.scale == matrix.scale }}
+        run: python3 scripts/build_geo_data.py
+
+      - name: Prepare Android project (${{ matrix.scale }})
+        if: ${{ github.event.inputs.scale == '' || github.event.inputs.scale == 'all' || github.event.inputs.scale == matrix.scale }}
+        run: python3 packaging/prepare_android.py --scale "${{ matrix.scale }}" --out "build_android_${{ matrix.scale }}"
+
+      - name: Cache Buildozer global directory
+        if: ${{ github.event.inputs.scale == '' || github.event.inputs.scale == 'all' || github.event.inputs.scale == matrix.scale }}
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.buildozer
+            build_android_${{ matrix.scale }}/.buildozer
+          key: buildozer-${{ runner.os }}-${{ matrix.scale }}-v1
+          restore-keys: |
+            buildozer-${{ runner.os }}-${{ matrix.scale }}-
+            buildozer-${{ runner.os }}-
+
+      - name: Build APK (${{ matrix.scale }})
+        if: ${{ github.event.inputs.scale == '' || github.event.inputs.scale == 'all' || github.event.inputs.scale == matrix.scale }}
+        run: |
+          cd "build_android_${{ matrix.scale }}"
+          yes | buildozer -v android debug
+
+      - name: Upload APK artifact
+        if: ${{ github.event.inputs.scale == '' || github.event.inputs.scale == 'all' || github.event.inputs.scale == matrix.scale }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: OfflineMap-${{ matrix.scale }}-APK
+          path: build_android_${{ matrix.scale }}/bin/*.apk

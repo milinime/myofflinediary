@@ -742,6 +742,24 @@ svg.leaflet-image-layer.leaflet-interactive path {
         <div style="margin-top:6px;"><button id="clear-selection-btn" onclick="clearAllSelection()" style="background:#222;color:#fff;border:1px solid #ff4444;padding:6px;cursor:pointer;">EFFACER SÉLECTION</button></div>
     </div>
 </div>
+<div id="compass-panel" class="ui-panel" aria-label="Boussole">
+    <div class="hud-label" style="text-align:center;margin-bottom:6px;">BOUSSOLE</div>
+    <svg id="compass-svg" viewBox="0 0 120 120" width="110" height="110">
+        <circle cx="60" cy="60" r="54" class="compass-ring"/>
+        <circle cx="60" cy="60" r="44" class="compass-inner"/>
+        <text x="60" y="16" text-anchor="middle" class="compass-cardinal compass-n">N</text>
+        <text x="106" y="64" text-anchor="middle" class="compass-cardinal">E</text>
+        <text x="60" y="112" text-anchor="middle" class="compass-cardinal">S</text>
+        <text x="14" y="64" text-anchor="middle" class="compass-cardinal">O</text>
+        <g id="compass-needle" transform="rotate(0 60 60)">
+            <polygon points="60,18 66,60 60,54 54,60" class="compass-needle-n"/>
+            <polygon points="60,102 66,60 60,66 54,60" class="compass-needle-s"/>
+        </g>
+        <circle cx="60" cy="60" r="4" class="compass-center"/>
+    </svg>
+    <div id="compass-deg" style="text-align:center;font-weight:bold;font-size:0.95em;margin-top:4px;">--°</div>
+    <div id="compass-cardinal" style="text-align:center;font-size:0.75em;color:#aaa;">DIR: N/A</div>
+</div>
 <div id="map"></div>
 <button id="recenter-btn" onclick="recenterMap(map)">[POSITION ACTUELLE]</button>
 <button id="url-marker-btn" onclick="recenterToURLLocation(map)" style="display:none;">[LOCATION URL]</button>
@@ -1047,6 +1065,32 @@ svg.leaflet-image-layer.leaflet-interactive path {
         body.light .toggle-slider { border-color: #333; background: #ccc; }
         body.light .toggle-slider .toggle-dot { background: #333; box-shadow: 0 0 5px #333; }
         body.light .toggle-label { color: #000; }
+
+        /* Compass beside info HUD */
+        #compass-panel {
+            bottom: 20px; left: 336px; width: 138px;
+            border-bottom: 4px solid #00d4ff;
+            display: flex; flex-direction: column; align-items: center;
+            font-family: 'Segoe UI', sans-serif;
+        }
+        #compass-svg { display: block; }
+        .compass-ring { fill: rgba(0, 0, 0, 0.45); stroke: #00d4ff; stroke-width: 2; }
+        .compass-inner { fill: none; stroke: rgba(255, 255, 255, 0.18); stroke-width: 1; stroke-dasharray: 2 3; }
+        .compass-cardinal { fill: #ccc; font-size: 11px; font-weight: bold; }
+        .compass-n { fill: #ff4444; }
+        #compass-needle { transition: transform 0.25s ease-out; }
+        .compass-needle-n { fill: #ff4444; }
+        .compass-needle-s { fill: #888; }
+        .compass-center { fill: #00d4ff; }
+        body.light .compass-ring { fill: rgba(240, 244, 248, 0.9); stroke: #0077aa; }
+        body.light .compass-inner { stroke: rgba(0, 0, 0, 0.2); }
+        body.light .compass-cardinal { fill: #222; }
+        body.light .compass-n { fill: #d00; }
+        body.light #compass-cardinal { color: #444 !important; }
+        @media (max-width: 680px) {
+            #compass-panel { left: auto; right: 20px; top: 20px; bottom: auto; width: 120px; padding: 8px; }
+            #compass-svg { width: 88px; height: 88px; }
+        }
     `;
     document.head.appendChild(style);
     let gpsMarker = null;
@@ -1297,6 +1341,14 @@ svg.leaflet-image-layer.leaflet-interactive path {
                     });
                     return; // Don't fall back to localStorage if bridge is working
                 } catch(e){ console.warn('Bridge save failed:', e); }
+            }
+            // Persist to dedicated points folder when served over HTTP
+            if (window.location && window.location.protocol && window.location.protocol.startsWith('http')) {
+                fetch('/api/savedlocations', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                }).catch(() => {});
             }
             // Fallback to localStorage
             localStorage.setItem('recordingMarkers', JSON.stringify(data));
@@ -2234,6 +2286,27 @@ svg.leaflet-image-layer.leaflet-interactive path {
         });
     }
    
+    function updateCompass(dirVal) {
+        const needle = document.getElementById('compass-needle');
+        const degEl = document.getElementById('compass-deg');
+        const cardEl = document.getElementById('compass-cardinal');
+        if (!needle || !degEl || !cardEl) return;
+
+        const deg = (dirVal !== null && dirVal !== undefined && dirVal !== '') ? parseFloat(dirVal) : NaN;
+        if (isNaN(deg) || !isFinite(deg)) {
+            needle.setAttribute('transform', 'rotate(0 60 60)');
+            degEl.innerText = '--°';
+            cardEl.innerText = 'DIR: N/A';
+            return;
+        }
+        const norm = ((deg % 360) + 360) % 360;
+        const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
+        const card = dirs[Math.round(norm / 45) % 8];
+        needle.setAttribute('transform', `rotate(${norm.toFixed(1)} 60 60)`);
+        degEl.innerText = `${Math.round(norm)}° ${card}`;
+        cardEl.innerText = 'DIR: COORDS.JSON';
+    }
+
     // --- BLOC AUTO-TRACKING MIS À JOUR (JSON) ---
     setInterval(async () => {
         if (!mainLayer) return; // Attend le chargement
@@ -2301,6 +2374,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 
             executeScan(pos, 'AUTO_GPS');
             updateGPSMarker(pos, map, accuracyRadius);
+            updateCompass(data.dir ?? data.bearing ?? data.heading ?? data.course ?? null);
         } catch (e) {}
     }, GPS_POLL_INTERVAL);
 </script>
